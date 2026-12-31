@@ -1,7 +1,12 @@
 /* =========================================================
    APP.JS — Bộ điều phối chính của trang web "Ngôi sao nhỏ"
    - Quản lý 4 màn hình & hiệu ứng chuyển cảnh mượt
-   - Logo góc trên trái (#btn-logo) & nút "Xem lại từ đầu":
+   - Logo linh hoạt theo từng màn qua body[data-logo-pos]:
+     • Màn 1 (intro):  hero        -> lớn, giữa phía trên "Ừm..."
+     • Màn 2 (recap):  bottom-left -> huy hiệu nhỏ ở góc dưới trái
+     • Màn 3 (bridge): bridge      -> vừa, giữa phía trên "Chờ chút..."
+     • Màn 4 (draw):   hidden      -> ẩn hoàn toàn
+   - Logo góc (#btn-logo) & nút "Xem lại từ đầu" (#btn-restart):
      quay về nơi bắt đầu + tự bật lại nhạc nền từ giây 0:00
      (kể cả khi trước đó người xem đã tắt loa)
    - Xáo bài trực quan cho cả Màn 2 (Recap) lẫn Màn 4 (Rút thăm 2027)
@@ -49,6 +54,14 @@
 
   const SCROLL_THRESHOLD_PX = 28;
   const SCROLL_EDGE_TOLERANCE_PX = 24;
+
+  // Bản đồ vị trí logo theo từng màn hình (khớp với style.css)
+  const LOGO_POS_MAP = {
+    intro: "hero",
+    recap: "bottom-left",
+    bridge: "bridge",
+    draw: "hidden"
+  };
 
   // Bảng màu pastel đa sắc dùng chung cho sao nền & vệt sao di chuyển chuột
   const DEFAULT_STAR_COLORS = [
@@ -192,6 +205,11 @@
     return result;
   }
 
+  function syncLogoPlacement(screenKey) {
+    if (!document.body) return;
+    document.body.dataset.logoPos = LOGO_POS_MAP[screenKey] || "hero";
+  }
+
   function safeAudioPlay(trackKey, options) {
     if (window.AudioManager && typeof window.AudioManager.play === "function") {
       window.AudioManager.play(trackKey, options);
@@ -332,6 +350,7 @@
     }
 
     prepareDrawDeck();
+    syncLogoPlacement(state.currentScreen);
     updateRecapProgress(false);
     updateDrawSubtitle();
     renderBackgroundStars(true);
@@ -342,7 +361,7 @@
   }
 
   function bindEvents() {
-    // Logo góc trên bên trái: bấm để quay về nơi bắt đầu & tự mở lại nhạc từ đầu
+    // Logo linh hoạt: bấm để quay về nơi bắt đầu & tự mở lại nhạc từ đầu
     if (el.btnLogo) {
       el.btnLogo.addEventListener("click", handleRestartClick);
     }
@@ -436,6 +455,7 @@
     });
 
     state.currentScreen = nextKey;
+    syncLogoPlacement(nextKey);
     window.scrollTo({ top: 0, behavior: "instant" });
     scheduleScrollFabUpdate();
   }
@@ -463,6 +483,7 @@
       nextScreen.classList.add("is-active");
       nextScreen.setAttribute("aria-hidden", "false");
       state.currentScreen = nextKey;
+      syncLogoPlacement(nextKey);
       state.isTransitioning = false;
 
       window.scrollTo({ top: 0, behavior: "instant" });
@@ -627,7 +648,7 @@
     shuffleBoard("draw", el.drawBoard, el.drawSlots);
   }
 
-  // Dùng chung cho cả Logo góc trên trái (#btn-logo) lẫn nút "Xem lại từ đầu" (#btn-restart)
+  // Dùng chung cho cả Logo (#btn-logo) lẫn nút "Xem lại từ đầu" (#btn-restart)
   function handleRestartClick() {
     if (state.isCardModalOpen) return;
 
@@ -636,6 +657,7 @@
 
     // Quay về nơi bắt đầu & luôn tự mở lại nhạc nền từ giây 0:00 (kể cả khi đang tắt loa)
     safeAudioPlay("intro", { restart: true, fromGesture: true, forceUnmute: true });
+    syncLogoPlacement(state.currentScreen);
 
     if (state.currentScreen !== "intro") {
       resetRecapBoardState();
