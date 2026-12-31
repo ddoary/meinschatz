@@ -1,14 +1,17 @@
 /* =========================================================
    HISTORY.JS — Lưu toàn bộ lịch sử & nội dung mở lá bài
    - Chỉ lưu thao tác mở lá bài (recap & draw), bỏ qua thao tác khác
+   - Tách rõ 3 tab: Tất cả | Recap | Bốc thăm (Lịch sử bốc thăm)
    - Hiển thị theo đúng dạng:
-       • Mở lá bài số 1: Recap 2026
-       • Rút thăm may mắn: Lá bài số 3
+     • Mở lá bài số 1: Recap 2026
+     • Rút thăm may mắn: Lá bài số 3 (+ nhãn thông điệp đã trúng)
    - Lưu đầy đủ bản chụp nội dung (snapshot) của từng lần mở,
      tải lại hoặc mở lại web vẫn giữ nguyên toàn bộ các lần truy cập
-   - Cho phép: xóa lẻ từng mục, tích chọn nhiều mục để xóa, hoặc xóa tất cả
+   - Cho phép: xóa lẻ từng mục, tích chọn nhiều mục để xóa,
+     hoặc xóa tất cả / xóa riêng từng tab
    - Nhấn vào một dòng sẽ quay lại đúng màn / đúng nội dung lá đó
-   - Tự chèn CSS nhẹ cho nút xóa & chế độ chọn xóa (đồng bộ bảng màu pastel)
+   - Tự chèn CSS nhẹ cho tab, nhãn thông điệp & chế độ chọn xóa
+     (đồng bộ bảng màu pastel)
    ========================================================= */
 
 (() => {
@@ -25,21 +28,47 @@
 
   // Chỉ lưu việc mở lá bài (Recap & Rút thăm), bỏ toàn bộ thao tác khác
   const ALLOWED_TYPES = new Set(["recap", "draw"]);
+  const VALID_TABS = new Set(["all", "recap", "draw"]);
   const DEDUPE_WINDOW_MS = 800;
 
+  const TAB_ORDER = [
+    { key: "all", label: "Tất cả" },
+    { key: "recap", label: "Recap" },
+    { key: "draw", label: "Bốc thăm" }
+  ];
+
   const TEXT = {
-    empty: "Chưa có lá bài nào được mở trong lịch sử nè.",
-    hintNormal: "Chạm vào một lá để xem lại đúng nội dung của lần đó.",
+    titles: {
+      all: "Lịch sử mở bài",
+      recap: "Lịch sử Recap",
+      draw: "Lịch sử bốc thăm"
+    },
+    empty: {
+      all: "Chưa có lá bài nào được mở trong lịch sử nè.",
+      recap: "Chưa có lá Recap nào được mở nè.",
+      draw: "Chưa có lượt bốc thăm 2027 nào nè."
+    },
+    hintNormal: {
+      all: "Chạm vào một lá để xem lại đúng nội dung của lần đó.",
+      recap: "Chạm vào một lá Recap để xem lại đúng nội dung của lần đó.",
+      draw: "Chạm vào một lượt để xem lại đúng thông điệp đã bốc."
+    },
     hintSelect: "Tích chọn các mục bạn muốn xóa nha.",
     btnSelectMode: "Chọn xóa",
     btnCancelSelect: "Hủy",
     btnSelectAll: "Chọn tất cả",
     btnUnselectAll: "Bỏ chọn",
-    btnClearAll: "Xóa tất cả",
+    btnClearTab: {
+      all: "Xóa tất cả",
+      recap: "Xóa hết Recap",
+      draw: "Xóa hết bốc thăm"
+    },
     btnDeleteOneLabel: "Xóa mục lịch sử này",
     confirmDeleteOne: "Xóa mục lịch sử này nha?",
     confirmDeleteSelected: (count) => `Xóa ${count} mục lịch sử đã chọn nha?`,
-    confirmClearAll: "Xóa tất cả lịch sử đã lưu trên máy này nha?"
+    confirmClearAll: "Xóa tất cả lịch sử đã lưu trên máy này nha?",
+    confirmClearRecap: (count) => `Xóa tất cả ${count} lá Recap trong lịch sử nha?`,
+    confirmClearDraw: (count) => `Xóa tất cả ${count} lượt bốc thăm trong lịch sử nha?`
   };
 
   // Trạng thái nội bộ
@@ -53,6 +82,7 @@
   let isInitialized = false;
   let isModalOpen = false;
   let isDirty = true;
+  let activeTab = "all";
   let isSelectMode = false;
   const selectedIds = new Set();
   let expandedEntryId = null;
@@ -69,6 +99,9 @@
   let btnSelectAll = null;
   let btnCancelSelect = null;
   let btnDeleteSelected = null;
+  let panelTitleEl = null;
+  let tabsEl = null;
+  let tabButtons = {};
   let hintEl = null;
   let footerEl = null;
   let modalEl = null;
@@ -92,7 +125,7 @@
   }
 
   /* =======================================================
-     CHÈN CSS BỔ TRỢ NHẸ CHO XÓA LẺ & CHỌN NHIỀU MỤC
+     CHÈN CSS BỔ TRỢ NHẸ CHO TAB, NHÃN THÔNG ĐIỆP & CHỌN XÓA
      (Tự đồng bộ biến màu pastel của style.css)
      ======================================================= */
 
@@ -102,6 +135,66 @@
     const style = document.createElement("style");
     style.id = "history-enhanced-styles";
     style.textContent = `
+      .history-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        margin: 12px 0 0;
+        padding: 4px;
+        border-radius: 999px;
+        background-color: rgba(255, 238, 244, 0.92);
+        border: 1px solid var(--pink-border, #f3cddb);
+      }
+
+      .history-tab {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        min-height: 32px;
+        padding: 5px 8px;
+        border-radius: 999px;
+        font-family: var(--font-display, "Quicksand", sans-serif);
+        font-size: 0.81rem;
+        font-weight: 700;
+        color: var(--text-muted, #846572);
+        white-space: nowrap;
+        transition:
+          background-color 0.2s ease,
+          color 0.2s ease,
+          box-shadow 0.2s ease;
+      }
+
+      .history-tab:hover:not(.is-active) {
+        color: var(--pink-deep, #cf5e85);
+        background-color: rgba(255, 255, 255, 0.56);
+      }
+
+      .history-tab.is-active {
+        color: var(--pink-deep, #cf5e85);
+        background-color: #ffffff;
+        box-shadow: 0 4px 12px rgba(212, 114, 148, 0.18);
+      }
+
+      .history-tab-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 19px;
+        height: 18px;
+        padding: 0 5px;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: var(--text-muted, #846572);
+        background-color: rgba(243, 205, 219, 0.55);
+      }
+
+      .history-tab.is-active .history-tab-count {
+        color: #ffffff;
+        background: var(--grad-btn, linear-gradient(135deg, #ee8cab 0%, #de7197 100%));
+      }
+
       .history-hint {
         margin: 10px 0 0;
         font-size: 0.81rem;
@@ -169,6 +262,22 @@
       .history-item-main {
         flex: 1 1 auto;
         min-width: 0;
+      }
+
+      .history-item-badge {
+        display: inline-block;
+        max-width: 100%;
+        margin-top: 4px;
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-family: var(--font-display, "Quicksand", sans-serif);
+        font-size: 0.74rem;
+        font-weight: 700;
+        line-height: 1.4;
+        color: var(--pink-deep, #cf5e85);
+        background-color: #ffeef5;
+        border: 1px solid rgba(235, 175, 197, 0.85);
+        word-break: break-word;
       }
 
       .history-item-preview {
@@ -313,7 +422,18 @@
         cursor: default;
       }
 
-      @media (max-width: 360px) {
+      @media (max-width: 380px) {
+        .history-tab {
+          font-size: 0.76rem;
+          padding: 5px 4px;
+          gap: 3px;
+        }
+        .history-tab-count {
+          min-width: 16px;
+          height: 16px;
+          font-size: 0.65rem;
+          padding: 0 4px;
+        }
         .history-item.history-item-row {
           gap: 6px;
         }
@@ -428,12 +548,38 @@
     return fallbackTitle || "";
   }
 
-  function findFallbackSnapshot(type, cardNumber, rawTitle) {
-    if (type === "recap" && Array.isArray(data.recapCards) && Number.isInteger(cardNumber)) {
-      return cloneSnapshot(data.recapCards[cardNumber - 1]);
+  function findDrawCard(cardId, rawTitle, bodyText) {
+    if (!Array.isArray(data.drawCards)) return null;
+    if (cardId) {
+      const byId = data.drawCards.find((card) => card.id === cardId);
+      if (byId) return byId;
     }
-    if (type === "draw" && Array.isArray(data.drawCards) && typeof rawTitle === "string") {
-      const matched = data.drawCards.find((card) => card.historyLabel === rawTitle);
+    if (typeof rawTitle === "string" && rawTitle.trim()) {
+      const byLabel = data.drawCards.find((card) => card.historyLabel === rawTitle.trim());
+      if (byLabel) return byLabel;
+    }
+    if (typeof bodyText === "string" && bodyText.trim()) {
+      const cleanBody = bodyText.trim();
+      const byBody = data.drawCards.find(
+        (card) => typeof card.body === "string" && card.body.trim() === cleanBody
+      );
+      if (byBody) return byBody;
+    }
+    return null;
+  }
+
+  function findFallbackSnapshot(type, cardNumber, rawTitle, cardId) {
+    if (type === "recap" && Array.isArray(data.recapCards)) {
+      if (cardId) {
+        const byId = data.recapCards.find((card) => card.id === cardId);
+        if (byId) return cloneSnapshot(byId);
+      }
+      if (Number.isInteger(cardNumber)) {
+        return cloneSnapshot(data.recapCards[cardNumber - 1]);
+      }
+    }
+    if (type === "draw") {
+      const matched = findDrawCard(cardId, rawTitle, "");
       if (matched) return cloneSnapshot(matched);
     }
     return null;
@@ -446,18 +592,19 @@
     if (!ALLOWED_TYPES.has(type)) return null;
 
     const rawTitle = typeof raw.title === "string" ? raw.title.trim() : "";
-    const detail = typeof raw.detail === "string" ? raw.detail.trim() : "";
+    const rawDetail = typeof raw.detail === "string" ? raw.detail.trim() : "";
     const timestamp =
       typeof raw.timestamp === "number" && Number.isFinite(raw.timestamp)
         ? raw.timestamp
         : Date.now();
+    const cardId = typeof raw.cardId === "string" ? raw.cardId.trim() : "";
 
     let slotIndex =
       typeof raw.slotIndex === "number" && Number.isInteger(raw.slotIndex) && raw.slotIndex >= 0
         ? raw.slotIndex
         : null;
     if (slotIndex === null) {
-      const slotFromDetail = parsePositiveInt(detail, /vị trí\s*(?:số\s*)?(\d+)/i);
+      const slotFromDetail = parsePositiveInt(rawDetail, /vị trí\s*(?:số\s*)?(\d+)/i);
       if (slotFromDetail !== null) {
         slotIndex = slotFromDetail - 1;
       }
@@ -477,9 +624,19 @@
     }
 
     const snapshot =
-      cloneSnapshot(raw.snapshot) || findFallbackSnapshot(type, cardNumber, rawTitle);
+      cloneSnapshot(raw.snapshot) ||
+      findFallbackSnapshot(type, cardNumber, rawTitle, cardId);
     const title = formatEntryTitle(type, cardNumber, slotIndex, snapshot, rawTitle);
     if (!title) return null;
+
+    // Nếu là lượt bốc thăm cũ chưa có detail -> tự lấy historyLabel từ data.js cho dễ nhìn
+    let detail = rawDetail;
+    if (type === "draw" && !detail) {
+      const matchedDraw = findDrawCard(cardId, rawTitle, snapshot?.body || "");
+      if (matchedDraw && typeof matchedDraw.historyLabel === "string") {
+        detail = matchedDraw.historyLabel.trim();
+      }
+    }
 
     const visitNumber =
       typeof raw.visitNumber === "number" &&
@@ -495,7 +652,6 @@
       typeof raw.id === "string" && raw.id.trim()
         ? raw.id.trim()
         : `legacy_${timestamp.toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-    const cardId = typeof raw.cardId === "string" ? raw.cardId.trim() : "";
     const screen =
       raw.screen === "recap" || raw.screen === "draw" ? raw.screen : type;
 
@@ -636,6 +792,45 @@
   }
 
   /* =======================================================
+     LỌC DANH SÁCH & ĐẾM SỐ LƯỢNG THEO TỪNG TAB
+     ======================================================= */
+
+  function getCounts() {
+    let recap = 0;
+    let draw = 0;
+    for (let i = 0; i < entries.length; i += 1) {
+      if (entries[i].type === "recap") recap += 1;
+      else if (entries[i].type === "draw") draw += 1;
+    }
+    return {
+      all: entries.length,
+      recap,
+      draw
+    };
+  }
+
+  function getVisibleEntries() {
+    if (activeTab === "all") return entries;
+    return entries.filter((item) => item.type === activeTab);
+  }
+
+  function setTab(tabKey) {
+    const nextTab = VALID_TABS.has(tabKey) ? tabKey : "all";
+    if (activeTab === nextTab) return;
+
+    activeTab = nextTab;
+    isSelectMode = false;
+    selectedIds.clear();
+    expandedEntryId = null;
+    isDirty = true;
+
+    if (listEl) {
+      listEl.scrollTop = 0;
+    }
+    render(true);
+  }
+
+  /* =======================================================
      KHỞI TẠO GIAO DIỆN & SỰ KIỆN MODAL LỊCH SỬ
      ======================================================= */
 
@@ -644,24 +839,62 @@
 
     const panel = modalEl.querySelector(".history-panel");
     const header = modalEl.querySelector(".history-header");
+    panelTitleEl = document.getElementById("history-modal-title");
 
-    // Gợi ý ngắn dưới tiêu đề modal
+    // Thanh 3 tab: Tất cả | Recap | Bốc thăm
+    tabsEl = modalEl.querySelector(".history-tabs");
+    if (!tabsEl && panel && header) {
+      tabsEl = document.createElement("div");
+      tabsEl.className = "history-tabs";
+      tabsEl.setAttribute("role", "tablist");
+      tabsEl.setAttribute("aria-label", "Lọc loại lịch sử");
+
+      tabButtons = {};
+      TAB_ORDER.forEach(({ key, label }) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "history-tab";
+        btn.dataset.historyTab = key;
+        btn.setAttribute("role", "tab");
+        btn.setAttribute("aria-selected", key === activeTab ? "true" : "false");
+
+        const labelSpan = document.createElement("span");
+        labelSpan.textContent = label;
+
+        const countSpan = document.createElement("span");
+        countSpan.className = "history-tab-count";
+        countSpan.textContent = "0";
+
+        btn.append(labelSpan, countSpan);
+        btn.addEventListener("click", () => setTab(key));
+
+        tabsEl.appendChild(btn);
+        tabButtons[key] = { btn, countSpan };
+      });
+
+      header.insertAdjacentElement("afterend", tabsEl);
+    }
+
+    // Gợi ý ngắn dưới thanh tab
     hintEl = modalEl.querySelector(".history-hint");
-    if (!hintEl && panel && header) {
+    if (!hintEl && panel) {
       hintEl = document.createElement("p");
       hintEl.className = "history-hint";
-      hintEl.textContent = TEXT.hintNormal;
-      header.insertAdjacentElement("afterend", hintEl);
+      hintEl.textContent = TEXT.hintNormal.all;
+      const anchor = tabsEl || header;
+      if (anchor) {
+        anchor.insertAdjacentElement("afterend", hintEl);
+      }
     }
 
     // Dựng thanh nút ở footer: Chọn xóa | Xóa tất cả  (chế độ chọn: Chọn tất cả | Hủy | Xóa đã chọn)
     footerEl = modalEl.querySelector(".history-footer");
     if (!footerEl) return;
 
-    // Giữ lại nút #btn-clear-history cũ để tương thích index.html và đổi nhãn thành "Xóa tất cả"
+    // Giữ lại nút #btn-clear-history cũ để tương thích index.html
     btnClearAll = document.getElementById("btn-clear-history");
     if (btnClearAll) {
-      btnClearAll.textContent = TEXT.btnClearAll;
+      btnClearAll.textContent = TEXT.btnClearTab.all;
       btnClearAll.classList.add("history-footer-btn");
     }
 
@@ -766,7 +999,7 @@
     setupDynamicControls();
 
     if (btnOpen) {
-      btnOpen.addEventListener("click", open);
+      btnOpen.addEventListener("click", () => open());
     }
 
     if (btnClose) {
@@ -779,16 +1012,29 @@
 
     if (btnClearAll) {
       btnClearAll.addEventListener("click", () => {
-        if (entries.length === 0) return;
-        if (window.confirm(TEXT.confirmClearAll)) {
-          clear();
+        if (activeTab === "all") {
+          if (entries.length === 0) return;
+          if (window.confirm(TEXT.confirmClearAll)) {
+            clear();
+          }
+          return;
+        }
+
+        const visible = getVisibleEntries();
+        if (visible.length === 0) return;
+        const message =
+          activeTab === "draw"
+            ? TEXT.confirmClearDraw(visible.length)
+            : TEXT.confirmClearRecap(visible.length);
+        if (window.confirm(message)) {
+          removeMany(visible.map((item) => item.id));
         }
       });
     }
 
     if (btnToggleSelect) {
       btnToggleSelect.addEventListener("click", () => {
-        if (entries.length === 0) return;
+        if (getVisibleEntries().length === 0) return;
         setSelectMode(true);
       });
     }
@@ -799,11 +1045,13 @@
 
     if (btnSelectAll) {
       btnSelectAll.addEventListener("click", () => {
-        if (entries.length === 0) return;
-        if (selectedIds.size === entries.length) {
+        const visible = getVisibleEntries();
+        if (visible.length === 0) return;
+        const allSelected = visible.every((entry) => selectedIds.has(entry.id));
+        if (allSelected) {
           selectedIds.clear();
         } else {
-          entries.forEach((entry) => selectedIds.add(entry.id));
+          visible.forEach((entry) => selectedIds.add(entry.id));
         }
         isDirty = true;
         render(true);
@@ -843,7 +1091,7 @@
       Array.from(selectedIds).forEach((id) => {
         if (!validIds.has(id)) selectedIds.delete(id);
       });
-      if (entries.length === 0) {
+      if (getVisibleEntries().length === 0) {
         isSelectMode = false;
       }
       isDirty = true;
@@ -960,7 +1208,7 @@
     if (expandedEntryId && idSet.has(expandedEntryId)) {
       expandedEntryId = null;
     }
-    if (entries.length === 0) {
+    if (getVisibleEntries().length === 0) {
       isSelectMode = false;
       selectedIds.clear();
     }
@@ -1003,7 +1251,7 @@
      ======================================================= */
 
   function setSelectMode(enabled) {
-    const next = Boolean(enabled) && entries.length > 0;
+    const next = Boolean(enabled) && getVisibleEntries().length > 0;
     if (isSelectMode === next) return;
     isSelectMode = next;
     selectedIds.clear();
@@ -1037,7 +1285,7 @@
       return;
     }
 
-    // Dự phòng nếu chưa gắn callback (chưa dán app.js mới): bung ngay nội dung đã lưu để đọc
+    // Dự phòng nếu chưa gắn callback: bung ngay nội dung đã lưu để đọc
     expandedEntryId = expandedEntryId === entry.id ? null : entry.id;
     isDirty = true;
     render(true);
@@ -1058,30 +1306,51 @@
   }
 
   /* =======================================================
-     RENDER DANH SÁCH (GOM NHÓM THEO LẦN TRUY CẬP)
+     RENDER DANH SÁCH (LỌC THEO TAB & GOM NHÓM LẦN TRUY CẬP)
      ======================================================= */
 
-  function syncControls() {
-    const hasEntries = entries.length > 0;
-    const selectedCount = selectedIds.size;
+  function syncControls(visibleEntries) {
+    const counts = getCounts();
+    const hasVisible = visibleEntries.length > 0;
+    const selectedCount = visibleEntries.filter((item) => selectedIds.has(item.id)).length;
+
+    if (panelTitleEl) {
+      panelTitleEl.textContent = TEXT.titles[activeTab] || TEXT.titles.all;
+    }
+
+    TAB_ORDER.forEach(({ key }) => {
+      const tabRef = tabButtons[key];
+      if (!tabRef) return;
+      const isCurrent = key === activeTab;
+      tabRef.btn.classList.toggle("is-active", isCurrent);
+      tabRef.btn.setAttribute("aria-selected", isCurrent ? "true" : "false");
+      tabRef.countSpan.textContent = String(counts[key] || 0);
+    });
 
     if (hintEl) {
-      hintEl.hidden = !hasEntries;
-      hintEl.textContent = isSelectMode ? TEXT.hintSelect : TEXT.hintNormal;
+      hintEl.hidden = !hasVisible;
+      hintEl.textContent = isSelectMode
+        ? TEXT.hintSelect
+        : TEXT.hintNormal[activeTab] || TEXT.hintNormal.all;
+    }
+
+    if (footerEl) {
+      footerEl.hidden = !hasVisible;
     }
 
     if (btnToggleSelect) {
-      btnToggleSelect.hidden = !hasEntries || isSelectMode;
+      btnToggleSelect.hidden = !hasVisible || isSelectMode;
     }
 
     if (btnClearAll) {
-      btnClearAll.hidden = !hasEntries || isSelectMode;
+      btnClearAll.hidden = !hasVisible || isSelectMode;
+      btnClearAll.textContent = TEXT.btnClearTab[activeTab] || TEXT.btnClearTab.all;
     }
 
     if (btnSelectAll) {
-      btnSelectAll.hidden = !hasEntries || !isSelectMode;
+      btnSelectAll.hidden = !hasVisible || !isSelectMode;
       btnSelectAll.textContent =
-        hasEntries && selectedCount === entries.length
+        hasVisible && selectedCount === visibleEntries.length
           ? TEXT.btnUnselectAll
           : TEXT.btnSelectAll;
     }
@@ -1102,17 +1371,18 @@
     if (!listEl) return;
     if (!force && !isDirty) return;
 
+    const visibleEntries = getVisibleEntries();
     const fragment = document.createDocumentFragment();
 
-    if (entries.length === 0) {
+    if (visibleEntries.length === 0) {
       const emptyItem = document.createElement("li");
       emptyItem.className = "history-empty";
-      emptyItem.textContent = TEXT.empty;
+      emptyItem.textContent = TEXT.empty[activeTab] || TEXT.empty.all;
       fragment.appendChild(emptyItem);
     } else {
       let lastVisitKey = null;
 
-      entries.forEach((entry) => {
+      visibleEntries.forEach((entry) => {
         const visitKey = `${entry.visitNumber}_${entry.visitId}`;
         if (visitKey !== lastVisitKey) {
           lastVisitKey = visitKey;
@@ -1152,10 +1422,17 @@
         titleEl.textContent = entry.title;
         content.appendChild(titleEl);
 
+        if (entry.detail) {
+          const badgeEl = document.createElement("span");
+          badgeEl.className = "history-item-badge";
+          badgeEl.textContent = entry.detail;
+          content.appendChild(badgeEl);
+        }
+
         if (entry.snapshot?.subtitle) {
           const subEl = document.createElement("span");
           subEl.className = "history-item-subtitle";
-          subEl.textContent = entry.snapshot.subtitle;
+          subEl.textContent = entry.snapshot.subtitle.replace(/\s*\n\s*/g, " ");
           content.appendChild(subEl);
         }
 
@@ -1216,17 +1493,30 @@
     }
 
     listEl.replaceChildren(fragment);
-    syncControls();
+    syncControls(visibleEntries);
     isDirty = false;
+
+    window.dispatchEvent(new CustomEvent("history:rendered"));
   }
 
   /* =======================================================
      ĐÓNG / MỞ MODAL LỊCH SỬ
      ======================================================= */
 
-  function open() {
+  function open(options = {}) {
     if (!isInitialized) init();
-    if (!modalEl || isModalOpen) return;
+    if (!modalEl) return;
+
+    const safeOptions =
+      options && typeof options === "object" && !(options instanceof Event)
+        ? options
+        : {};
+    const targetTab = VALID_TABS.has(safeOptions.tab) ? safeOptions.tab : "all";
+
+    if (isModalOpen) {
+      setTab(targetTab);
+      return;
+    }
 
     if (closeTimer !== null) {
       window.clearTimeout(closeTimer);
@@ -1236,7 +1526,16 @@
     lastFocusedEl =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
-    render(false);
+    activeTab = targetTab;
+    isSelectMode = false;
+    selectedIds.clear();
+    expandedEntryId = null;
+    isDirty = true;
+
+    render(true);
+    if (listEl) {
+      listEl.scrollTop = 0;
+    }
 
     modalEl.classList.remove("is-closing");
     modalEl.classList.add("is-open");
@@ -1247,6 +1546,12 @@
     if (btnClose) {
       btnClose.focus({ preventScroll: true });
     }
+
+    window.dispatchEvent(new CustomEvent("history:rendered"));
+  }
+
+  function openTab(tabKey) {
+    open({ tab: tabKey });
   }
 
   function close(options = {}) {
@@ -1275,10 +1580,17 @@
         document.body.classList.remove("is-modal-open");
       }
 
-      if (restoreFocus && lastFocusedEl && typeof lastFocusedEl.focus === "function") {
+      if (
+        restoreFocus &&
+        lastFocusedEl &&
+        document.contains(lastFocusedEl) &&
+        typeof lastFocusedEl.focus === "function"
+      ) {
         lastFocusedEl.focus({ preventScroll: true });
       }
       lastFocusedEl = null;
+
+      window.dispatchEvent(new CustomEvent("history:rendered"));
     }, MODAL_CLOSE_MS);
   }
 
@@ -1291,11 +1603,14 @@
     log,
     getAll,
     getById,
+    getCounts,
     remove,
     removeMany,
     clear,
     render,
+    setTab,
     open,
+    openTab,
     close,
     isOpen,
     setOnSelect,
