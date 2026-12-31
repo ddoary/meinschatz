@@ -12,6 +12,8 @@
    - Xáo bài trực quan cho cả Màn 2 (Recap) lẫn Màn 4 (Rút thăm 2027)
      • Recap vẫn luôn mở đúng thứ tự nội dung 1 -> 2 -> 3 -> 4
      • Rút thăm trộn ngẫu nhiên thật cả vị trí lẫn thông điệp
+   - Tách riêng dòng số (vd "05070622053." ở Recap 4) để căn giữa
+     dưới phần nội dung chính căn đều 2 bên
    - Lưu lịch sử đúng chuẩn (chỉ lưu mở lá Recap / Rút thăm kèm
      bản chụp nội dung) & nhấn vào lịch sử sẽ nhảy về đúng đoạn đó
    - Hiệu ứng di chuyển chuột: 100% ngôi sao pastel (ngôi sao bám
@@ -203,6 +205,54 @@
         }
       });
     return result;
+  }
+
+  function isCenteredCardLine(line) {
+    return /^\d{6,}[.,!?]?$/.test(line.trim());
+  }
+
+  function renderCardBody(container, rawText, mode) {
+    if (!container) return;
+    const text = typeof rawText === "string" ? rawText : "";
+
+    if (mode !== "recap") {
+      container.textContent = text;
+      return;
+    }
+
+    // Tách riêng dãy số ở cuối đoạn (hỗ trợ cả bản chụp lịch sử cũ chưa có \n)
+    const normalized = text.replace(/\s+(05070622053\.?)\s*$/, "\n$1");
+    const lines = normalized.split("\n");
+    const fragment = document.createDocumentFragment();
+    let prevWasBlock = false;
+
+    lines.forEach((line, index) => {
+      const trimmed = line.trim();
+      if (trimmed === "") {
+        if (index > 0 && !prevWasBlock) {
+          fragment.appendChild(document.createElement("br"));
+        }
+        prevWasBlock = false;
+        return;
+      }
+
+      if (isCenteredCardLine(trimmed)) {
+        const centeredSpan = document.createElement("span");
+        centeredSpan.className = "card-body-center";
+        centeredSpan.textContent = trimmed;
+        fragment.appendChild(centeredSpan);
+        prevWasBlock = true;
+        return;
+      }
+
+      if (index > 0 && !prevWasBlock) {
+        fragment.appendChild(document.createElement("br"));
+      }
+      fragment.appendChild(document.createTextNode(trimmed));
+      prevWasBlock = false;
+    });
+
+    container.replaceChildren(fragment);
   }
 
   function syncLogoPlacement(screenKey) {
@@ -883,7 +933,7 @@
     if (done === 0) {
       el.drawSubtitle.textContent =
         UI_TEXT.drawSubtitleDefault ||
-        "Bình chạm chọn một lá bất kỳ để nhận thông điệp năm mới nhaa.";
+        "Mấy lá thăm dưới này tính chính xác cao lắm í. Bình bốc thử xem sao nè";
       return;
     }
 
@@ -1047,7 +1097,7 @@
     if (el.cardStepLabel) el.cardStepLabel.textContent = card.stepLabel || "";
     if (el.cardTitle) el.cardTitle.textContent = card.title || "";
     if (el.cardSubtitle) el.cardSubtitle.textContent = card.subtitle || "";
-    if (el.cardBody) el.cardBody.textContent = card.body || "";
+    renderCardBody(el.cardBody, card.body, mode);
 
     if (el.cardScrollArea) {
       el.cardScrollArea.classList.toggle("is-draw-card", mode === "draw");
@@ -1148,7 +1198,7 @@
       if (el.cardStepLabel) el.cardStepLabel.textContent = "";
       if (el.cardTitle) el.cardTitle.textContent = "";
       if (el.cardSubtitle) el.cardSubtitle.textContent = "";
-      if (el.cardBody) el.cardBody.textContent = "";
+      if (el.cardBody) el.cardBody.replaceChildren();
       if (el.cardScrollArea) {
         el.cardScrollArea.classList.remove("is-draw-card");
         el.cardScrollArea.scrollTop = 0;
