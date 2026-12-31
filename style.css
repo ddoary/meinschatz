@@ -1,12 +1,17 @@
 /* =========================================================
    STYLE.CSS — Bố cục, nền pastel đa sắc nổi bật & Responsive
    Đồng bộ với logongoisaonho.png, ngoisaonho.png & ngoisaonhomattruoc.png
-   (Đã tích hợp logo góc trái & ngôi sao pastel 4 cánh đi theo chuột)
+   (Logo linh hoạt 4 màn: hero / bottom-left / bridge / hidden
+    + ngôi sao pastel 4 cánh đi theo chuột)
    ========================================================= */
 
 :root {
   /* Ép chế độ sáng để hạn chế trình duyệt tự đảo sang nền tối */
   color-scheme: only light;
+
+  /* Chiều cao viewport có fallback an toàn cho mọi trình duyệt */
+  --vh-half: 50vh;
+  --vh-full: 100vh;
 
   /* Bảng màu gốc trích từ 2 lá bài + sắc nhấn pastel bổ trợ */
   --bg-page: #fff5f8;
@@ -74,6 +79,13 @@
   --z-modal: 80;
   --z-scroll-fab: 95;
   --z-cursor-trail: 120;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --vh-half: 50dvh;
+    --vh-full: 100dvh;
+  }
 }
 
 /* =========================================================
@@ -341,22 +353,43 @@ html,
 }
 
 /* =========================================================
-   LOGO GÓC TRÊN TRÁI (bấm để về nơi bắt đầu & phát lại nhạc)
+   LOGO LINH HOẠT THEO TỪNG MÀN HÌNH (điều khiển qua data-logo-pos)
+   - Màn 1 (intro): hero        -> lớn, giữa phía trên hộp "Ừm..."
+   - Màn 2 (recap): bottom-left -> huy hiệu nhỏ ở góc dưới trái
+   - Màn 3 (bridge): bridge     -> vừa, giữa phía trên hộp "Chờ chút..."
+   - Màn 4 (draw): hidden       -> ẩn hoàn toàn
    ========================================================= */
 
 .floating-logo {
+  --logo-x: calc(50vw - 50%);
+  --logo-y: max(calc(18px + var(--safe-top)), calc(var(--vh-half) - 100% - 106px));
+  --logo-lift: 0px;
+  --logo-s: 1;
+
   position: fixed;
-  top: calc(12px + var(--safe-top));
-  left: calc(16px + var(--safe-left));
+  top: 0;
+  left: 0;
   z-index: var(--z-floating);
-  height: 54px;
-  max-width: calc(100vw - 130px);
+  height: clamp(92px, 12vw, 122px);
   padding: 0;
   display: inline-flex;
   align-items: center;
-  border-radius: 14px;
-  filter: drop-shadow(0 4px 12px rgba(212, 114, 148, 0.25));
-  transition: transform 0.22s ease, filter 0.22s ease;
+  border-radius: 16px;
+  transform-origin: center center;
+  transform: translate3d(
+      var(--logo-x),
+      calc(var(--logo-y) + var(--logo-lift)),
+      0
+    )
+    scale(var(--logo-s));
+  filter: drop-shadow(0 6px 16px rgba(212, 114, 148, 0.28));
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.28s ease,
+    visibility 0.28s ease,
+    filter 0.22s ease;
+  will-change: transform, opacity;
 }
 
 .floating-logo img {
@@ -367,12 +400,70 @@ html,
 }
 
 .floating-logo:hover {
-  transform: translateY(-2px) scale(1.04);
-  filter: drop-shadow(0 8px 18px rgba(212, 114, 148, 0.34));
+  --logo-lift: -3px;
+  --logo-s: 1.04;
+  filter: drop-shadow(0 10px 22px rgba(212, 114, 148, 0.38));
 }
 
 .floating-logo:active {
-  transform: scale(0.95);
+  --logo-lift: 0px;
+  --logo-s: 0.96;
+}
+
+/* Màn 1 (và mặc định trước khi JS chạy): lớn ở giữa phía trên hộp "Ừm..." */
+body:not([data-logo-pos]) .floating-logo,
+body[data-logo-pos="hero"] .floating-logo {
+  --logo-x: calc(50vw - 50%);
+  --logo-y: max(calc(18px + var(--safe-top)), calc(var(--vh-half) - 100% - 106px));
+  height: clamp(92px, 12vw, 122px);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* Màn 2: huy hiệu nhỏ xinh ở góc dưới bên trái */
+body[data-logo-pos="bottom-left"] .floating-logo {
+  --logo-x: calc(16px + var(--safe-left));
+  --logo-y: calc(var(--vh-full) - 100% - 18px - var(--safe-bottom));
+  height: 64px;
+  opacity: 0.94;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+body[data-logo-pos="bottom-left"] .floating-logo:hover {
+  opacity: 1;
+}
+
+/* Màn 3: cỡ vừa ở giữa phía trên hộp "Chờ chút..." */
+body[data-logo-pos="bridge"] .floating-logo {
+  --logo-x: calc(50vw - 50%);
+  --logo-y: max(calc(18px + var(--safe-top)), calc(var(--vh-half) - 100% - 106px));
+  height: clamp(72px, 9.5vw, 96px);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* Màn 4: ẩn hẳn logo vì đã có nút "Xem lại từ đầu" */
+body[data-logo-pos="hidden"] .floating-logo {
+  --logo-x: calc(16px + var(--safe-left));
+  --logo-y: calc(var(--vh-full) - 100% - 18px - var(--safe-bottom));
+  --logo-s: 0.86;
+  height: 56px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Khi đang mở modal lá bài thì hạ nhẹ độ mờ để dễ đọc chữ */
+body.is-modal-open .floating-logo {
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+body[data-logo-pos="hidden"].is-modal-open .floating-logo {
+  opacity: 0;
 }
 
 /* =========================================================
@@ -454,13 +545,21 @@ html,
   min-height: 100vh;
   min-height: 100dvh;
   padding:
-    calc(80px + var(--safe-top))
+    calc(76px + var(--safe-top))
     calc(20px + var(--safe-right))
     calc(48px + var(--safe-bottom))
     calc(20px + var(--safe-left));
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Dành khoảng thoáng phía trên hộp thông báo ở Màn 1 & Màn 3 cho logo */
+body:not([data-logo-pos]) .app-shell,
+body[data-logo-pos="hero"] .app-shell,
+body[data-logo-pos="bridge"] .app-shell {
+  padding-top: calc(152px + var(--safe-top));
+  padding-bottom: calc(36px + var(--safe-bottom));
 }
 
 .screen {
@@ -1218,6 +1317,34 @@ html,
       calc(16px + var(--safe-left));
   }
 
+  body:not([data-logo-pos]) .app-shell,
+  body[data-logo-pos="hero"] .app-shell,
+  body[data-logo-pos="bridge"] .app-shell {
+    padding-top: calc(128px + var(--safe-top));
+    padding-bottom: calc(32px + var(--safe-bottom));
+  }
+
+  body[data-logo-pos="bottom-left"] .app-shell {
+    padding-bottom: calc(78px + var(--safe-bottom));
+  }
+
+  body:not([data-logo-pos]) .floating-logo,
+  body[data-logo-pos="hero"] .floating-logo {
+    --logo-y: max(calc(18px + var(--safe-top)), calc(var(--vh-half) - 100% - 117px));
+    height: 88px;
+  }
+
+  body[data-logo-pos="bottom-left"] .floating-logo {
+    --logo-x: calc(12px + var(--safe-left));
+    --logo-y: calc(var(--vh-full) - 100% - 14px - var(--safe-bottom));
+    height: 48px;
+  }
+
+  body[data-logo-pos="bridge"] .floating-logo {
+    --logo-y: max(calc(18px + var(--safe-top)), calc(var(--vh-half) - 100% - 117px));
+    height: 74px;
+  }
+
   .card-grid {
     max-width: 410px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1235,12 +1362,6 @@ html,
   .card-text-layer {
     inset: 7% 8%;
     padding: 12px 10px;
-  }
-
-  .floating-logo {
-    top: calc(10px + var(--safe-top));
-    left: calc(12px + var(--safe-left));
-    height: 44px;
   }
 
   .floating-top {
@@ -1278,8 +1399,22 @@ html,
     padding-top: calc(64px + var(--safe-top));
   }
 
-  .floating-logo {
-    height: 42px;
+  body:not([data-logo-pos]) .app-shell,
+  body[data-logo-pos="hero"] .app-shell,
+  body[data-logo-pos="bridge"] .app-shell {
+    padding-top: calc(76px + var(--safe-top));
+    padding-bottom: calc(28px + var(--safe-bottom));
+  }
+
+  body:not([data-logo-pos]) .floating-logo,
+  body[data-logo-pos="hero"] .floating-logo {
+    --logo-y: calc(12px + var(--safe-top));
+    height: 52px;
+  }
+
+  body[data-logo-pos="bridge"] .floating-logo {
+    --logo-y: calc(12px + var(--safe-top));
+    height: 48px;
   }
 
   .card-grid {
@@ -1299,8 +1434,17 @@ html,
     padding: 26px 18px;
   }
 
-  .floating-logo {
-    height: 38px;
+  body:not([data-logo-pos]) .floating-logo,
+  body[data-logo-pos="hero"] .floating-logo {
+    height: 78px;
+  }
+
+  body[data-logo-pos="bottom-left"] .floating-logo {
+    height: 42px;
+  }
+
+  body[data-logo-pos="bridge"] .floating-logo {
+    height: 66px;
   }
 
   .card-grid {
@@ -1314,5 +1458,12 @@ html,
 
   .history-item-btn {
     padding: 10px 12px;
+  }
+}
+
+/* Tôn trọng cài đặt giảm chuyển động của thiết bị */
+@media (prefers-reduced-motion: reduce) {
+  .floating-logo {
+    transition: opacity 0.18s ease, visibility 0.18s ease;
   }
 }
