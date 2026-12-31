@@ -14,8 +14,10 @@
      • Rút thăm trộn ngẫu nhiên thật cả vị trí lẫn thông điệp
    - Tách riêng dòng số (vd "05070622053." ở Recap 4) để căn giữa
      dưới phần nội dung chính căn đều 2 bên
-   - Lưu lịch sử đúng chuẩn (chỉ lưu mở lá Recap / Rút thăm kèm
-     bản chụp nội dung) & nhấn vào lịch sử sẽ nhảy về đúng đoạn đó
+   - Lưu lịch sử đúng chuẩn (kèm nhãn thông điệp đã bốc cho
+     Lịch sử bốc thăm) & nút #btn-draw-history ở Màn 4 mở thẳng
+     tab "Bốc thăm"
+   - Nhấn vào lịch sử sẽ nhảy về đúng đoạn đó
    - Hiệu ứng di chuyển chuột: 100% ngôi sao pastel (ngôi sao bám
      mượt theo chuột + vệt sao 4 cánh + bung sao khi click),
      chỉ bật trên máy tính có chuột thật, tự tắt trên điện thoại
@@ -357,6 +359,7 @@
       btnStart: document.getElementById("btn-start"),
       btnGoDraw: document.getElementById("btn-go-draw"),
       btnReshuffle: document.getElementById("btn-reshuffle"),
+      btnDrawHistory: document.getElementById("btn-draw-history"),
       btnRestart: document.getElementById("btn-restart"),
 
       recapProgress: document.getElementById("recap-progress"),
@@ -440,6 +443,11 @@
       el.btnReshuffle.addEventListener("click", handleReshuffleClick);
     }
 
+    // Nút "Lịch sử bốc thăm" ở Màn 4 -> mở thẳng tab "Bốc thăm"
+    if (el.btnDrawHistory) {
+      el.btnDrawHistory.addEventListener("click", handleDrawHistoryClick);
+    }
+
     // Nút "Xem lại từ đầu" ở cuối trang -> về màn intro & tự mở lại nhạc từ đầu
     if (el.btnRestart) {
       el.btnRestart.addEventListener("click", handleRestartClick);
@@ -463,6 +471,9 @@
       event.preventDefault();
       closeCardModal();
     });
+
+    // Đồng bộ nút cuộn thông minh mỗi khi đổi tab / xóa / mở / đóng modal Lịch sử
+    window.addEventListener("history:rendered", scheduleScrollFabUpdate);
 
     // Đồng bộ số lượng sao nền khi đổi cỡ màn hình qua mốc mobile/desktop
     window.addEventListener(
@@ -664,8 +675,10 @@
     }
 
     const drawNumber = slotIndex + 1;
+    const historyBadge =
+      typeof card.historyLabel === "string" ? card.historyLabel.trim() : "";
 
-    // Ghi lịch sử chuẩn: "Rút thăm may mắn: Lá bài số X" + bản chụp nội dung đúng lần đó
+    // Ghi lịch sử chuẩn: "Rút thăm may mắn: Lá bài số X" + nhãn thông điệp + bản chụp nội dung
     safeHistoryLog({
       type: "draw",
       screen: "draw",
@@ -673,7 +686,7 @@
       cardNumber: drawNumber,
       slotIndex,
       title: `Rút thăm may mắn: Lá bài số ${drawNumber}`,
-      detail: "",
+      detail: historyBadge,
       snapshot: {
         stepLabel: card.stepLabel || "Rút thăm 2027",
         title: card.title || "Thông điệp 2027",
@@ -696,6 +709,17 @@
 
     resetDrawBoardState();
     shuffleBoard("draw", el.drawBoard, el.drawSlots);
+  }
+
+  function handleDrawHistoryClick() {
+    if (state.isCardModalOpen) return;
+    if (!window.HistoryManager) return;
+
+    if (typeof window.HistoryManager.openTab === "function") {
+      window.HistoryManager.openTab("draw");
+    } else if (typeof window.HistoryManager.open === "function") {
+      window.HistoryManager.open({ tab: "draw" });
+    }
   }
 
   // Dùng chung cho cả Logo (#btn-logo) lẫn nút "Xem lại từ đầu" (#btn-restart)
