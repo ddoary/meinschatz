@@ -1479,4 +1479,105 @@
       cursorState.targetY - cursorState.currentY
     );
 
-    if (dist > 0.35)
+    if (dist > 0.35) {
+      cursorState.rafId = window.requestAnimationFrame(stepCursorGlow);
+    } else {
+      cursorState.currentX = cursorState.targetX;
+      cursorState.currentY = cursorState.targetY;
+      cursorState.glowEl.style.transform =
+        `translate3d(${cursorState.currentX.toFixed(1)}px, ${cursorState.currentY.toFixed(1)}px, 0)`;
+      cursorState.lastFrameTime = 0;
+      cursorState.rafId = null;
+    }
+  }
+
+  function handlePointerMove(event) {
+    if (!cursorState.enabled) return;
+    if (event.pointerType && event.pointerType !== "mouse") return;
+
+    const x = event.clientX;
+    const y = event.clientY;
+    cursorState.targetX = x;
+    cursorState.targetY = y;
+
+    if (!cursorState.isVisible && cursorState.glowEl) {
+      cursorState.isVisible = true;
+      cursorState.currentX = x;
+      cursorState.currentY = y;
+      cursorState.glowEl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      cursorState.glowEl.classList.add("is-active");
+    }
+
+    if (cursorState.rafId === null) {
+      cursorState.lastFrameTime = 0;
+      cursorState.rafId = window.requestAnimationFrame(stepCursorGlow);
+    }
+
+    const now = performance.now();
+    const movedDist = Math.hypot(x - cursorState.lastSpawnX, y - cursorState.lastSpawnY);
+    if (movedDist >= 22 && now - cursorState.lastSpawnTime >= 36) {
+      cursorState.lastSpawnX = x;
+      cursorState.lastSpawnY = y;
+      cursorState.lastSpawnTime = now;
+      spawnCursorParticle(x, y, false);
+    }
+  }
+
+  function handlePointerDown(event) {
+    if (!cursorState.enabled) return;
+    if (event.pointerType && event.pointerType !== "mouse") return;
+
+    for (let i = 0; i < 5; i += 1) {
+      spawnCursorParticle(event.clientX, event.clientY, true);
+    }
+  }
+
+  function hideCursorGlow() {
+    cursorState.isVisible = false;
+    if (cursorState.glowEl) {
+      cursorState.glowEl.classList.remove("is-active");
+    }
+  }
+
+  function syncCursorEnabled() {
+    const cfg = getCursorConfig();
+    const shouldEnable = cfg.enabled && hasFinePointer() && !isReducedMotion();
+    cursorState.enabled = shouldEnable;
+
+    if (!shouldEnable) {
+      hideCursorGlow();
+      if (cursorState.rafId !== null) {
+        window.cancelAnimationFrame(cursorState.rafId);
+        cursorState.rafId = null;
+      }
+      if (cursorState.trailLayerEl) {
+        cursorState.trailLayerEl.replaceChildren();
+        cursorState.activeParticles = 0;
+      }
+      return;
+    }
+
+    ensureCursorElements();
+    if (!cursorState.bound) {
+      cursorState.bound = true;
+      document.addEventListener("pointermove", handlePointerMove, { passive: true });
+      document.addEventListener("pointerdown", handlePointerDown, { passive: true });
+      document.addEventListener("mouseleave", hideCursorGlow, { passive: true });
+      window.addEventListener("blur", hideCursorGlow, { passive: true });
+    }
+  }
+
+  function initCursorEffect() {
+    syncCursorEnabled();
+  }
+
+  /* =======================================================
+     KHỞI CHẠY AN TOÀN
+     ======================================================= */
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else {
+    init();
+  }
+})();
