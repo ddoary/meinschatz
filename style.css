@@ -2,8 +2,10 @@
    STYLE.CSS — Bố cục, nền pastel đa sắc nổi bật & Responsive
    Đồng bộ với logongoisaonho.png, ngoisaonho.png & ngoisaonhomattruoc.png
    (Logo linh hoạt 4 màn: hero / bottom-left / bridge / hidden
+    + nâng cao logo Màn 1 & Màn 3 tách thoáng khỏi hộp thông báo
     + ngôi sao pastel 4 cánh đi theo chuột
-    + xuống dòng phụ đề, căn đều 2 bên cho 4 lá Recap & căn giữa dòng số)
+    + xuống dòng phụ đề, căn đều 2 bên cho 4 lá Recap & căn giữa dòng số
+    + tab & nhãn thông điệp cho Lịch sử bốc thăm)
    ========================================================= */
 
 :root {
@@ -291,7 +293,7 @@ html,
    HIỆU ỨNG DI CHUYỂN CHUỘT (chỉ chạy trên máy tính có chuột)
    ========================================================= */
 
-/* Ngôi sao pastel nhỏ lướt mượt theo chuột (thay cho vòng tròn mờ) */
+/* Ngôi sao pastel nhỏ lướt mượt theo chuột */
 .cursor-glow {
   position: fixed;
   top: 0;
@@ -355,15 +357,15 @@ html,
 
 /* =========================================================
    LOGO LINH HOẠT THEO TỪNG MÀN HÌNH (điều khiển qua data-logo-pos)
-   - Màn 1 (intro): hero        -> lớn, giữa phía trên hộp "Ừm..."
-   - Màn 2 (recap): bottom-left -> huy hiệu nhỏ ở góc dưới trái
-   - Màn 3 (bridge): bridge     -> vừa, giữa phía trên hộp "Chờ chút..."
-   - Màn 4 (draw): hidden       -> ẩn hoàn toàn
+   - Màn 1 (intro):  hero        -> lớn, giữa phía trên hộp "Ừm..."
+   - Màn 2 (recap):  bottom-left -> huy hiệu nhỏ ở góc dưới trái
+   - Màn 3 (bridge): bridge      -> vừa, giữa phía trên hộp "Chờ chút..."
+   - Màn 4 (draw):   hidden      -> ẩn hoàn toàn
    ========================================================= */
 
 .floating-logo {
   --logo-x: calc(50vw - 50%);
-  --logo-y: max(calc(18px + var(--safe-top)), calc(var(--vh-half) - 100% - 106px));
+  --logo-y: max(calc(12px + var(--safe-top)), calc(var(--vh-half) - 100% - 142px));
   --logo-lift: 0px;
   --logo-s: 1;
 
@@ -411,11 +413,11 @@ html,
   --logo-s: 0.96;
 }
 
-/* Màn 1 (và mặc định trước khi JS chạy): lớn ở giữa phía trên hộp "Ừm..." */
+/* Màn 1 (và mặc định trước khi JS chạy): lớn ở giữa, thoáng phía trên hộp "Ừm..." */
 body:not([data-logo-pos]) .floating-logo,
 body[data-logo-pos="hero"] .floating-logo {
   --logo-x: calc(50vw - 50%);
-  --logo-y: max(calc(18px + var(--safe-top)), calc(var(--vh-half) - 100% - 106px));
+  --logo-y: max(calc(12px + var(--safe-top)), calc(var(--vh-half) - 100% - 142px));
   height: clamp(92px, 12vw, 122px);
   opacity: 1;
   visibility: visible;
@@ -436,10 +438,10 @@ body[data-logo-pos="bottom-left"] .floating-logo:hover {
   opacity: 1;
 }
 
-/* Màn 3: cỡ vừa ở giữa phía trên hộp "Chờ chút..." */
+/* Màn 3: cỡ vừa ở giữa, thoáng phía trên hộp "Chờ chút..." */
 body[data-logo-pos="bridge"] .floating-logo {
   --logo-x: calc(50vw - 50%);
-  --logo-y: max(calc(18px + var(--safe-top)), calc(var(--vh-half) - 100% - 106px));
+  --logo-y: max(calc(12px + var(--safe-top)), calc(var(--vh-half) - 100% - 142px));
   height: clamp(72px, 9.5vw, 96px);
   opacity: 1;
   visibility: visible;
@@ -647,8 +649,9 @@ body[data-logo-pos="bridge"] .app-shell {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 7px;
   min-height: 46px;
-  padding: 12px 32px;
+  padding: 12px 30px;
   border-radius: var(--radius-pill);
   font-family: var(--font-display);
   font-size: 1rem;
@@ -659,6 +662,11 @@ body[data-logo-pos="bridge"] .app-shell {
     background 0.2s ease,
     box-shadow 0.2s ease,
     border-color 0.2s ease;
+}
+
+.primary-btn svg,
+.secondary-btn svg {
+  flex-shrink: 0;
 }
 
 .primary-btn {
@@ -1084,15 +1092,15 @@ body[data-logo-pos="bridge"] .app-shell {
 }
 
 /* =========================================================
-   MODAL LỊCH SỬ THAO TÁC CHÍNH (có thể bấm quay lại đúng đoạn)
+   MODAL LỊCH SỬ (Tất cả | Recap | Bốc thăm)
    ========================================================= */
 
 .history-panel {
   position: relative;
   overflow: hidden;
   z-index: 1;
-  width: min(100%, 450px);
-  max-height: min(80dvh, 580px);
+  width: min(100%, 460px);
+  max-height: min(84dvh, 620px);
   display: flex;
   flex-direction: column;
   margin: auto 0;
@@ -1100,394 +1108,4 @@ body[data-logo-pos="bridge"] .app-shell {
   background:
     radial-gradient(circle at 92% 8%, rgba(252, 236, 165, 0.24) 0%, transparent 40%),
     rgba(255, 255, 255, 0.94);
-  border: 1.5px solid rgba(255, 255, 255, 0.95);
-  border-radius: var(--radius-panel);
-  box-shadow:
-    0 22px 48px rgba(82, 48, 66, 0.22),
-    0 0 0 1px rgba(243, 205, 219, 0.72);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-
-.history-panel::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: var(--grad-ribbon);
-  pointer-events: none;
-}
-
-.history-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid rgba(243, 205, 219, 0.65);
-}
-
-.history-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: var(--pink-deep);
-}
-
-.history-hint {
-  margin: 10px 0 0;
-  font-size: 0.81rem;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
-
-.icon-btn-sm {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  background-color: var(--bg-soft);
-  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
-}
-
-.icon-btn-sm:hover {
-  background-color: var(--pink-border);
-  color: var(--text-main);
-  transform: rotate(90deg);
-}
-
-.history-list {
-  list-style: none;
-  margin: 12px 0 14px;
-  padding: 2px 4px 2px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-}
-
-/* Tương thích cả dạng cũ (li thuần) lẫn dạng mới có nút bấm quay lại */
-.history-item {
-  border-radius: 16px;
-}
-
-.history-item:not(.is-clickable) {
-  padding: 11px 14px;
-  background-color: #fff7fa;
-  border: 1px solid var(--pink-border);
-}
-
-.history-item.is-clickable {
-  padding: 0;
-}
-
-.history-item-btn {
-  width: 100%;
-  padding: 11px 14px;
-  border-radius: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  text-align: left;
-  background: linear-gradient(135deg, #fff9fb 0%, #fff4f8 100%);
-  border: 1px solid var(--pink-border);
-  box-shadow: 0 2px 8px rgba(212, 114, 148, 0.08);
-  transition:
-    transform 0.2s ease,
-    border-color 0.2s ease,
-    background 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.history-item-btn:hover {
-  background: linear-gradient(135deg, #ffffff 0%, #fff0f6 100%);
-  border-color: var(--pink-primary);
-  box-shadow: 0 8px 18px rgba(212, 114, 148, 0.16);
-  transform: translateY(-1px);
-}
-
-.history-item-btn:active {
-  transform: scale(0.985);
-}
-
-.history-item-btn:focus-visible {
-  outline: 2px solid var(--pink-deep);
-  outline-offset: 2px;
-}
-
-.history-item-content {
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.history-item-title {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 0.93rem;
-  font-weight: 700;
-  color: var(--text-main);
-}
-
-.history-item-meta {
-  display: block;
-  margin-top: 2px;
-  font-size: 0.79rem;
-  line-height: 1.4;
-  color: var(--text-muted);
-}
-
-.history-item-arrow {
-  flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--pink-deep);
-  background-color: rgba(255, 225, 235, 0.7);
-  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
-}
-
-.history-item-btn:hover .history-item-arrow {
-  transform: translateX(3px);
-  background-color: var(--pink-primary);
-  color: var(--text-on-primary);
-}
-
-.history-empty {
-  padding: 28px 12px;
-  text-align: center;
-  font-size: 0.92rem;
-  color: var(--text-muted);
-}
-
-.history-footer {
-  padding-top: 10px;
-  border-top: 1px solid rgba(243, 205, 219, 0.65);
-  display: flex;
-  justify-content: flex-end;
-}
-
-/* =========================================================
-   NÚT CUỘN THÔNG MINH (Góc dưới bên phải)
-   ========================================================= */
-
-.scroll-fab {
-  position: fixed;
-  right: calc(16px + var(--safe-right));
-  bottom: calc(18px + var(--safe-bottom));
-  z-index: var(--z-scroll-fab);
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--pink-deep);
-  background-color: rgba(255, 255, 255, 0.92);
-  border: 1.5px solid rgba(255, 255, 255, 0.95);
-  box-shadow:
-    0 8px 22px rgba(212, 114, 148, 0.24),
-    0 0 0 1px var(--pink-border-strong);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: transform 0.2s ease, background-color 0.2s ease;
-}
-
-.scroll-fab:hover {
-  background-color: var(--bg-soft);
-  transform: translateY(-2px);
-}
-
-.scroll-fab:active {
-  transform: scale(0.94);
-}
-
-.scroll-fab svg {
-  transition: transform 0.25s ease;
-}
-
-.scroll-fab[data-direction="up"] svg {
-  transform: rotate(180deg);
-}
-
-/* =========================================================
-   RESPONSIVE: ĐIỆN THOẠI & TABLET NHỎ
-   ========================================================= */
-
-@media (max-width: 768px) {
-  body {
-    /* Trên điện thoại bỏ attachment: fixed để cuộn mượt tuyệt đối trên iOS */
-    background-attachment: scroll;
-  }
-
-  .app-shell {
-    padding:
-      calc(68px + var(--safe-top))
-      calc(16px + var(--safe-right))
-      calc(42px + var(--safe-bottom))
-      calc(16px + var(--safe-left));
-  }
-
-  body:not([data-logo-pos]) .app-shell,
-  body[data-logo-pos="hero"] .app-shell,
-  body[data-logo-pos="bridge"] .app-shell {
-    padding-top: calc(128px + var(--safe-top));
-    padding-bottom: calc(32px + var(--safe-bottom));
-  }
-
-  body[data-logo-pos="bottom-left"] .app-shell {
-    padding-bottom: calc(78px + var(--safe-bottom));
-  }
-
-  body:not([data-logo-pos]) .floating-logo,
-  body[data-logo-pos="hero"] .floating-logo {
-    --logo-y: max(calc(18px + var(--safe-top)), calc(var(--vh-half) - 100% - 117px));
-    height: 88px;
-  }
-
-  body[data-logo-pos="bottom-left"] .floating-logo {
-    --logo-x: calc(12px + var(--safe-left));
-    --logo-y: calc(var(--vh-full) - 100% - 14px - var(--safe-bottom));
-    height: 48px;
-  }
-
-  body[data-logo-pos="bridge"] .floating-logo {
-    --logo-y: max(calc(18px + var(--safe-top)), calc(var(--vh-half) - 100% - 117px));
-    height: 74px;
-  }
-
-  .card-grid {
-    max-width: 410px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
-  }
-
-  .card-slot.is-opened::after {
-    top: 8px;
-    right: 8px;
-    width: 24px;
-    height: 24px;
-    font-size: 0.78rem;
-  }
-
-  .card-text-layer {
-    inset: 7% 8%;
-    padding: 12px 10px;
-  }
-
-  .floating-top {
-    top: calc(12px + var(--safe-top));
-    right: calc(12px + var(--safe-right));
-    gap: 8px;
-  }
-
-  .icon-btn {
-    width: 39px;
-    height: 39px;
-  }
-
-  .scroll-fab {
-    width: 41px;
-    height: 41px;
-    right: calc(12px + var(--safe-right));
-    bottom: calc(14px + var(--safe-bottom));
-  }
-}
-
-/* Ẩn hẳn hiệu ứng di chuyển chuột trên thiết bị cảm ứng cho nhẹ máy */
-@media (hover: none), (pointer: coarse) {
-  .cursor-glow,
-  .cursor-trail-layer,
-  .card-slot::before {
-    display: none !important;
-  }
-}
-
-/* Điện thoại xoay ngang (màn thấp nhưng rộng) */
-@media (max-height: 520px) and (orientation: landscape) {
-  .app-shell {
-    align-items: flex-start;
-    padding-top: calc(64px + var(--safe-top));
-  }
-
-  body:not([data-logo-pos]) .app-shell,
-  body[data-logo-pos="hero"] .app-shell,
-  body[data-logo-pos="bridge"] .app-shell {
-    padding-top: calc(76px + var(--safe-top));
-    padding-bottom: calc(28px + var(--safe-bottom));
-  }
-
-  body:not([data-logo-pos]) .floating-logo,
-  body[data-logo-pos="hero"] .floating-logo {
-    --logo-y: calc(12px + var(--safe-top));
-    height: 52px;
-  }
-
-  body[data-logo-pos="bridge"] .floating-logo {
-    --logo-y: calc(12px + var(--safe-top));
-    height: 48px;
-  }
-
-  .card-grid {
-    max-width: 660px;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-  }
-
-  .card-flip-scene {
-    width: min(56vw, 240px);
-  }
-}
-
-/* Màn hình siêu nhỏ (<= 360px) */
-@media (max-width: 360px) {
-  .notice-card {
-    padding: 26px 18px;
-  }
-
-  body:not([data-logo-pos]) .floating-logo,
-  body[data-logo-pos="hero"] .floating-logo {
-    height: 78px;
-  }
-
-  body[data-logo-pos="bottom-left"] .floating-logo {
-    height: 42px;
-  }
-
-  body[data-logo-pos="bridge"] .floating-logo {
-    height: 66px;
-  }
-
-  .card-grid {
-    gap: 10px;
-  }
-
-  .card-body {
-    font-size: 0.8rem;
-    line-height: 1.56;
-  }
-
-  .history-item-btn {
-    padding: 10px 12px;
-  }
-}
-
-/* Tôn trọng cài đặt giảm chuyển động của thiết bị */
-@media (prefers-reduced-motion: reduce) {
-  .floating-logo {
-    transition: opacity 0.18s ease, visibility 0.18s ease;
-  }
-}
+  border: 1.5px solid rgba(255, 255, 255, 0.95
