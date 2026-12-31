@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFF8F9" />
+  <title>GỬI BẠN NHỎ CỦA TOII</title>
+
+  <!-- Thẻ preview gọn đẹp khi gửi link qua Messenger / Zalo -->
+  <meta name="description" content="Một góc nhỏ khép lại 2026 và đón năm mới 2027 dành riêng cho Bình." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Gửi Bình · 2027" />
+  <meta property="og:description" content="Hilu, hết năm 2026 ròi nè. Vô xem thử web này có gì nha." />
+  <meta property="og:image" content="ngoisaonho.png" />
+
+  <!-- Nạp trước 2 ảnh lá bài để lúc chuyển màn và lật 3D không bị nháy trắng -->
+  <link rel="preload" as="image" href="ngoisaonho.png" />
+  <link rel="preload" as="image" href="ngoisaonhomattruoc.png" />
+
+  <!-- Kết nối sớm và tải font chữ tiếng Việt (Quicksand + Be Vietnam Pro) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;1,400&family=Quicksand:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tách riêng bố cục và chuyển động -->
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="animations.css" />
+</head>
+<body>
+  <!-- Nền sao bụi nhẹ (tối ưu số lượng trong CSS/JS để không giật trên máy yếu) -->
+  <div class="bg-stars" id="bg-stars" aria-hidden="true"></div>
+
+  <!-- Thanh nút nổi gọn góc trên bên phải: Lịch sử + Nhạc nền -->
+  <div class="floating-top" aria-label="Tiện ích trang">
+    <button
+      type="button"
+      class="icon-btn"
+      id="btn-history"
+      aria-label="Xem lịch sử thao tác chính"
+      title="Lịch sử thao tác"
+    >
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        <polyline points="12 7 12 12 15.5 14"></polyline>
+      </svg>
+    </button>
+
+    <button
+      type="button"
+      class="icon-btn"
+      id="btn-audio"
+      aria-label="Bật hoặc tắt nhạc nền"
+      aria-pressed="false"
+      title="Bật / tắt nhạc"
+    >
+      <!-- Icon loa đang bật -->
+      <svg class="icon-sound-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+        <path d="M18.5 5.5a9 9 0 0 1 0 13"></path>
+      </svg>
+      <!-- Icon loa đã tắt -->
+      <svg class="icon-sound-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <line x1="22" y1="9" x2="16" y2="15"></line>
+        <line x1="16" y1="9" x2="22" y2="15"></line>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Khung chứa 4 màn hình chính -->
+  <main class="app-shell" id="app-shell">
+
+    <!-- MÀN 1: Khung thông báo mở đầu -->
+    <section class="screen is-active" id="screen-intro" aria-hidden="false" aria-labelledby="intro-title">
+      <div class="notice-card">
+        <h1 class="notice-title" id="intro-title">Ừm...</h1>
+        <p class="notice-text">
+          Hilu, hết năm 2026 ròi nè. Tự nhiên hết năm một cái máy tui nó cứ hiện web này lên hà,
+          cũng không biết đó là gì nữa. Hay là... Bình vô xem thử web này có nội dung là gì thử nhaa.
+        </p>
+        <button type="button" class="primary-btn" id="btn-start">Nhấn ở đây nè</button>
+      </div>
+    </section>
+
+    <!-- MÀN 2: Bàn 4 lá bài Recap 2026 -> 2027 -->
+    <section class="screen" id="screen-recap" aria-hidden="true" aria-labelledby="recap-title">
+      <header class="stage-header">
+        <h2 class="stage-title" id="recap-title">Chọn 1 trong 4 lá bài:</h2>
+        <p class="stage-subtitle">Bình chọn vào mấy lá bài ở dưới xem thử những lá đó viết gì nhaa.</p>
+        <p class="progress-badge" id="recap-progress" aria-live="polite">Đã mở 0 / 4 lá</p>
+      </header>
+
+      <div class="card-grid" id="recap-board" role="group" aria-label="4 lá bài tổng kết">
+        <button type="button" class="card-slot" data-slot="0" aria-label="Chọn lá bài thứ nhất">
+          <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
+        </button>
+        <button type="button" class="card-slot" data-slot="1" aria-label="Chọn lá bài thứ hai">
+          <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
+        </button>
+        <button type="button" class="card-slot" data-slot="2" aria-label="Chọn lá bài thứ ba">
+          <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
+        </button>
+        <button type="button" class="card-slot" data-slot="3" aria-label="Chọn lá bài thứ tư">
+          <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
+        </button>
+      </div>
+    </section>
+
+    <!-- MÀN 3: Khung thông báo chuyển tiếp "Chờ chút..." -->
+    <section class="screen" id="screen-bridge" aria-hidden="true" aria-labelledby="bridge-title">
+      <div class="notice-card">
+        <h2 class="notice-title" id="bridge-title">Chờ chút...</h2>
+        <p class="notice-text">
+          Đọc xong hết ròi thì giờ tới lúc mình rút thăm may mắn để nhận thông điệp cho năm 2027 này nhaa.
+        </p>
+        <button type="button" class="primary-btn" id="btn-go-draw">Rút thăm</button>
+      </div>
+    </section>
+
+    <!-- MÀN 4: Không gian rút thăm may mắn 2027 (có xáo bài) -->
+    <section class="screen" id="screen-draw" aria-hidden="true" aria-labelledby="draw-title">
+      <header class="stage-header">
+        <h2 class="stage-title" id="draw-title">Rút thăm may mắn 2027</h2>
+        <p class="stage-subtitle" id="draw-subtitle">Bình chạm chọn một lá bất kỳ để nhận thông điệp năm mới nhaa.</p>
+      </header>
+
+      <div class="card-grid is-draw-mode" id="draw-board" role="group" aria-label="4 lá bài rút thăm năm 2027">
+        <button type="button" class="card-slot" data-draw-slot="0" aria-label="Rút lá bài số 1">
+          <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
+        </button>
+        <button type="button" class="card-slot" data-draw-slot="1" aria-label="Rút lá bài số 2">
+          <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
+        </button>
+        <button type="button" class="card-slot" data-draw-slot="2" aria-label="Rút lá bài số 3">
+          <img src="ngoisaonho
