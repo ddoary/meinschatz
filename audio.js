@@ -4,6 +4,8 @@
    - Nếu trình duyệt chặn autoplay -> tự bắt lần chạm/click/phím
      đầu tiên ở bất kỳ đâu trên trang để bật tiếng ngay (trừ nút loa
      để tránh xung đột bật/tắt)
+   - Hỗ trợ forceUnmute: bấm Logo hoặc "Xem lại từ đầu" sẽ luôn
+     tự mở lại tiếng bài mở đầu từ giây 0:00 (kể cả khi đang tắt loa)
    - Chuyển bài nối tiếp: nhỏ dần bài cũ -> dừng & tua về 0
      -> phát bài mới tăng dần (không đè lời giữa 2 bài)
    - Desktop / Android dùng el.volume trực tiếp để tránh lỗi
@@ -491,8 +493,14 @@
       restart = false,
       isAutoplay = false,
       fromGesture = !isAutoplay,
-      fadeInMs = FADE_IN_MS
+      fadeInMs = FADE_IN_MS,
+      forceUnmute = false
     } = options;
+
+    // Khi bấm logo hoặc "Xem lại từ đầu" -> luôn tự bật lại tiếng dù trước đó đã tắt loa
+    if (forceUnmute && isMuted) {
+      isMuted = false;
+    }
 
     // Nếu bài đích đang phát hoặc vừa được kích hoạt bằng cử chỉ thật -> giữ nguyên không cắt nhịp
     if (
