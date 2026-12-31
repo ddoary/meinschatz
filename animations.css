@@ -1,0 +1,481 @@
+/* =========================================================
+   ANIMATIONS.CSS — Chuyển động mượt 60fps (transform & opacity)
+   Hiệu ứng tối giản, dịu mắt, không giật lag trên điện thoại
+   ========================================================= */
+
+/* =========================================================
+   1. SAO BỤI NỀN (trôi chậm & lấp lánh nhẹ ở rìa màn hình)
+   ========================================================= */
+
+.bg-star {
+  animation:
+    starFloat var(--star-dur, 9s) ease-in-out var(--star-delay, 0s) infinite alternate,
+    starTwinkle var(--star-twinkle, 4.5s) ease-in-out var(--star-delay, 0s) infinite alternate;
+}
+
+@keyframes starFloat {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(var(--star-drift-x, 8px), var(--star-drift-y, -16px), 0) scale(1.08);
+  }
+}
+
+@keyframes starTwinkle {
+  0% {
+    opacity: var(--star-min-op, 0.25);
+  }
+  100% {
+    opacity: var(--star-max-op, 0.72);
+  }
+}
+
+/* =========================================================
+   2. CHUYỂN CẢNH GIỮA 4 MÀN HÌNH
+   (dùng backwards để không khóa thuộc tính transform lúc hover)
+   ========================================================= */
+
+.screen.is-active {
+  animation: screenFadeUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.screen.is-leaving {
+  pointer-events: none;
+  animation: screenFadeOut 0.24s ease forwards;
+}
+
+.screen.is-active .notice-card {
+  animation: cardPopIn 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.04s backwards;
+}
+
+.screen.is-active .stage-header {
+  animation: fadeUpSoft 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.04s backwards;
+}
+
+.screen.is-active .card-slot {
+  animation: cardEnter 0.54s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.screen.is-active .card-slot:nth-child(1) {
+  animation-delay: 0.06s;
+}
+
+.screen.is-active .card-slot:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.screen.is-active .card-slot:nth-child(3) {
+  animation-delay: 0.18s;
+}
+
+.screen.is-active .card-slot:nth-child(4) {
+  animation-delay: 0.24s;
+}
+
+.screen.is-active .stage-actions {
+  animation: fadeUpSoft 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.28s backwards;
+}
+
+@keyframes screenFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes screenFadeOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes cardPopIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes fadeUpSoft {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* =========================================================
+   3. HIỆU ỨNG XÁO BÀI (MÀN RÚT THĂM 2027) & PHẢN HỒI CHẠM
+   app.js chỉ cần gắn/cập nhật biến CSS --shuffle-x/y/rot/scale
+   ========================================================= */
+
+.card-grid.is-shuffling .card-slot {
+  animation: none;
+  will-change: transform;
+  transition:
+    transform 0.36s cubic-bezier(0.32, 0.72, 0, 1),
+    box-shadow 0.25s ease;
+}
+
+.card-grid.is-shuffling .card-slot.is-shuffle-move {
+  z-index: var(--shuffle-z, 2);
+  box-shadow: 0 14px 28px rgba(217, 130, 155, 0.28);
+  transform:
+    translate3d(var(--shuffle-x, 0px), var(--shuffle-y, 0px), 0)
+    rotate(var(--shuffle-rot, 0deg))
+    scale(var(--shuffle-scale, 0.96));
+}
+
+/* Nhịp nhún nhẹ khi xáo bài vừa xếp xong, báo hiệu có thể chọn */
+.card-grid.is-ready-pulse .card-slot {
+  animation: cardReadyPulse 0.44s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.card-grid.is-ready-pulse .card-slot:nth-child(2) {
+  animation-delay: 0.04s;
+}
+
+.card-grid.is-ready-pulse .card-slot:nth-child(3) {
+  animation-delay: 0.08s;
+}
+
+.card-grid.is-ready-pulse .card-slot:nth-child(4) {
+  animation-delay: 0.12s;
+}
+
+@keyframes cardReadyPulse {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  45% {
+    transform: translate3d(0, -6px, 0) scale(1.025);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Phản hồi bấm nhanh trước khi mở modal phóng to */
+.card-slot.is-tapped {
+  animation: cardTap 0.22s ease;
+}
+
+@keyframes cardTap {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.95);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Nhấn nhẹ huy hiệu tiến độ "Đã mở X / 4 lá" khi cập nhật */
+.progress-badge.is-bump {
+  animation: badgeBump 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes badgeBump {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* =========================================================
+   4. LẬT LÁ BÀI 3D & CHỐNG NHÁY TRÊN SAFARI / IN-APP BROWSER
+   ========================================================= */
+
+.card-flipper {
+  -webkit-transform-style: preserve-3d;
+  transform-style: preserve-3d;
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Đẩy nhẹ translateZ giúp tránh chồng mặt (z-fighting) khi xoay */
+.card-face-back {
+  transform: rotateY(0deg) translateZ(0.5px);
+  pointer-events: auto;
+}
+
+.card-face-front {
+  transform: rotateY(180deg) translateZ(0.5px);
+  pointer-events: none;
+}
+
+.card-flipper.is-flipped .card-face-back {
+  pointer-events: none;
+}
+
+.card-flipper.is-flipped .card-face-front {
+  pointer-events: auto;
+}
+
+/* Lời nhắn hiện êm dần đúng nhịp lá bài vừa lật mặt trước ra */
+.card-flipper .card-text-layer > * {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+}
+
+.card-flipper.is-flipped .card-text-layer > * {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity 0.38s ease,
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-flipper.is-flipped .card-step-label {
+  transition-delay: 0.22s;
+}
+
+.card-flipper.is-flipped .card-title {
+  transition-delay: 0.28s;
+}
+
+.card-flipper.is-flipped .card-subtitle {
+  transition-delay: 0.34s;
+}
+
+.card-flipper.is-flipped .card-body {
+  transition-delay: 0.4s;
+}
+
+/* =========================================================
+   5. OVERLAY PHÓNG TO LÁ BÀI & MODAL LỊCH SỬ
+   ========================================================= */
+
+.modal.is-open .modal-backdrop {
+  animation: backdropIn 0.26s ease both;
+}
+
+.modal.is-open .modal-card-wrapper {
+  animation: modalCardIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal.is-open .modal-actions {
+  animation: fadeUpSoft 0.34s ease 0.38s backwards;
+}
+
+.modal.is-open .history-panel {
+  animation: panelIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.modal.is-closing {
+  pointer-events: none;
+}
+
+.modal.is-closing .modal-backdrop {
+  animation: backdropOut 0.22s ease forwards;
+}
+
+.modal.is-closing .modal-card-wrapper {
+  animation: modalCardOut 0.22s ease forwards;
+}
+
+.modal.is-closing .history-panel {
+  animation: panelOut 0.2s ease forwards;
+}
+
+@keyframes backdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes backdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes modalCardIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes modalCardOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.95);
+  }
+}
+
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes panelOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+}
+
+/* =========================================================
+   6. VÒNG SÓNG NHẠC DỊU & NÚT CUỘN THÔNG MINH
+   ========================================================= */
+
+#btn-audio {
+  position: relative;
+}
+
+#btn-audio[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 1.5px solid var(--pink-primary);
+  pointer-events: none;
+  opacity: 0;
+  animation: audioRing 2.6s ease-out infinite;
+}
+
+@keyframes audioRing {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.42);
+  }
+}
+
+.scroll-fab:not([hidden]) {
+  animation: fabIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes fabIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* =========================================================
+   7. TÔN TRỌNG THIẾT LẬP GIẢM CHUYỂN ĐỘNG CỦA THIẾT BỊ
+   (Đổi xoay 3D thành mờ dần êm ái để tránh chóng mặt)
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .bg-star,
+  #btn-audio[aria-pressed="true"]::after {
+    animation: none;
+  }
+
+  .screen.is-active,
+  .screen.is-active .notice-card,
+  .screen.is-active .stage-header,
+  .screen.is-active .card-slot,
+  .screen.is-active .stage-actions,
+  .modal.is-open .modal-card-wrapper,
+  .modal.is-open .modal-actions,
+  .modal.is-open .history-panel,
+  .card-grid.is-ready-pulse .card-slot,
+  .card-slot.is-tapped,
+  .progress-badge.is-bump,
+  .scroll-fab:not([hidden]) {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
+
+  .card-flipper {
+    transform: none !important;
+    transition: none;
+  }
+
+  .card-face-back,
+  .card-face-front {
+    transform: none !important;
+    transition: opacity 0.25s ease;
+  }
+
+  .card-face-front {
+    opacity: 0;
+  }
+
+  .card-flipper.is-flipped .card-face-back {
+    opacity: 0;
+  }
+
+  .card-flipper.is-flipped .card-face-front {
+    opacity: 1;
+  }
+
+  .card-flipper .card-text-layer > * {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
