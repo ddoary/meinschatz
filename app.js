@@ -1,12 +1,13 @@
 /* =========================================================
-   APP.JS — Bộ điều phối chính của trang web "GỬI BẠN NHỎ CỦA TOII"
+   APP.JS — Bộ điều phối chính của trang web "Gửi Bình · 2027"
    - Quản lý 4 màn hình & hiệu ứng chuyển cảnh mượt
    - Xáo bài trực quan cho cả Màn 2 (Recap) lẫn Màn 4 (Rút thăm 2027)
      • Recap vẫn luôn mở đúng thứ tự nội dung 1 -> 2 -> 3 -> 4
      • Rút thăm trộn ngẫu nhiên thật cả vị trí lẫn thông điệp
    - Lưu lịch sử đúng chuẩn (chỉ lưu mở lá Recap / Rút thăm kèm
      bản chụp nội dung) & nhấn vào lịch sử sẽ nhảy về đúng đoạn đó
-   - Hiệu ứng di chuyển chuột (vầng sáng bám mượt + vết sao pastel)
+   - Hiệu ứng di chuyển chuột: 100% ngôi sao pastel (ngôi sao bám
+     mượt theo chuột + vệt sao 4 cánh + bung sao khi click),
      chỉ bật trên máy tính có chuột thật, tự tắt trên điện thoại
    - Nền sao bụi đa sắc lung linh & nút cuộn thông minh
    ========================================================= */
@@ -46,7 +47,7 @@
   const SCROLL_THRESHOLD_PX = 28;
   const SCROLL_EDGE_TOLERANCE_PX = 24;
 
-  // Bảng màu pastel đa sắc dùng chung cho sao nền & vết di chuyển chuột
+  // Bảng màu pastel đa sắc dùng chung cho sao nền & vệt sao di chuyển chuột
   const DEFAULT_STAR_COLORS = [
     "#F497B8",
     "#FCECA5",
@@ -110,7 +111,7 @@
   let starResizeTimer = null;
   let lastStarTier = null;
 
-  // Bộ điều khiển hiệu ứng di chuyển chuột
+  // Bộ điều khiển hiệu ứng ngôi sao theo chuột
   const cursorState = {
     enabled: false,
     bound: false,
@@ -1354,7 +1355,7 @@
   }
 
   /* =======================================================
-     HIỆU ỨNG DI CHUYỂN CHUỘT (vầng sáng bám mượt + vết sao)
+     HIỆU ỨNG DI CHUYỂN CHUỘT (100% NGÔI SAO PASTEL)
      Tự tạo DOM nếu index.html chưa có sẵn; tắt trên màn cảm ứng
      ======================================================= */
 
@@ -1403,10 +1404,10 @@
       cursorState.activeParticles = Math.max(0, cursorState.activeParticles - 1);
     }
 
-    const isSparkle = Math.random() > 0.34;
+    // 100% ngôi sao 4 cánh pastel (không còn chấm tròn)
     const size = isBurst
-      ? (isSparkle ? 9 + Math.random() * 8 : 5 + Math.random() * 4)
-      : (isSparkle ? 10 + Math.random() * 8 : 4.5 + Math.random() * 4);
+      ? 9.5 + Math.random() * 8.5
+      : 10 + Math.random() * 9;
     const color = cfg.colors[Math.floor(Math.random() * cfg.colors.length)];
     const dur = Math.round((isBurst ? 560 : 680) + Math.random() * 240);
 
@@ -1423,7 +1424,7 @@
     }
 
     const particle = document.createElement("span");
-    particle.className = isSparkle ? "cursor-particle" : "cursor-particle is-dot";
+    particle.className = "cursor-particle";
     particle.style.left = `${x.toFixed(1)}px`;
     particle.style.top = `${y.toFixed(1)}px`;
     particle.style.setProperty("--p-size", `${size.toFixed(1)}px`);
@@ -1436,9 +1437,7 @@
       `${((Math.random() > 0.5 ? 1 : -1) * (55 + Math.random() * 65)).toFixed(0)}deg`
     );
 
-    if (isSparkle) {
-      particle.appendChild(createFourPointStarSvg(Math.round(size), "currentColor"));
-    }
+    particle.appendChild(createFourPointStarSvg(Math.round(size), "currentColor"));
 
     let cleaned = false;
     const cleanup = () => {
@@ -1480,105 +1479,4 @@
       cursorState.targetY - cursorState.currentY
     );
 
-    if (dist > 0.35) {
-      cursorState.rafId = window.requestAnimationFrame(stepCursorGlow);
-    } else {
-      cursorState.currentX = cursorState.targetX;
-      cursorState.currentY = cursorState.targetY;
-      cursorState.glowEl.style.transform =
-        `translate3d(${cursorState.currentX.toFixed(1)}px, ${cursorState.currentY.toFixed(1)}px, 0)`;
-      cursorState.lastFrameTime = 0;
-      cursorState.rafId = null;
-    }
-  }
-
-  function handlePointerMove(event) {
-    if (!cursorState.enabled) return;
-    if (event.pointerType && event.pointerType !== "mouse") return;
-
-    const x = event.clientX;
-    const y = event.clientY;
-    cursorState.targetX = x;
-    cursorState.targetY = y;
-
-    if (!cursorState.isVisible && cursorState.glowEl) {
-      cursorState.isVisible = true;
-      cursorState.currentX = x;
-      cursorState.currentY = y;
-      cursorState.glowEl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-      cursorState.glowEl.classList.add("is-active");
-    }
-
-    if (cursorState.rafId === null) {
-      cursorState.lastFrameTime = 0;
-      cursorState.rafId = window.requestAnimationFrame(stepCursorGlow);
-    }
-
-    const now = performance.now();
-    const movedDist = Math.hypot(x - cursorState.lastSpawnX, y - cursorState.lastSpawnY);
-    if (movedDist >= 22 && now - cursorState.lastSpawnTime >= 36) {
-      cursorState.lastSpawnX = x;
-      cursorState.lastSpawnY = y;
-      cursorState.lastSpawnTime = now;
-      spawnCursorParticle(x, y, false);
-    }
-  }
-
-  function handlePointerDown(event) {
-    if (!cursorState.enabled) return;
-    if (event.pointerType && event.pointerType !== "mouse") return;
-
-    for (let i = 0; i < 5; i += 1) {
-      spawnCursorParticle(event.clientX, event.clientY, true);
-    }
-  }
-
-  function hideCursorGlow() {
-    cursorState.isVisible = false;
-    if (cursorState.glowEl) {
-      cursorState.glowEl.classList.remove("is-active");
-    }
-  }
-
-  function syncCursorEnabled() {
-    const cfg = getCursorConfig();
-    const shouldEnable = cfg.enabled && hasFinePointer() && !isReducedMotion();
-    cursorState.enabled = shouldEnable;
-
-    if (!shouldEnable) {
-      hideCursorGlow();
-      if (cursorState.rafId !== null) {
-        window.cancelAnimationFrame(cursorState.rafId);
-        cursorState.rafId = null;
-      }
-      if (cursorState.trailLayerEl) {
-        cursorState.trailLayerEl.replaceChildren();
-        cursorState.activeParticles = 0;
-      }
-      return;
-    }
-
-    ensureCursorElements();
-    if (!cursorState.bound) {
-      cursorState.bound = true;
-      document.addEventListener("pointermove", handlePointerMove, { passive: true });
-      document.addEventListener("pointerdown", handlePointerDown, { passive: true });
-      document.addEventListener("mouseleave", hideCursorGlow, { passive: true });
-      window.addEventListener("blur", hideCursorGlow, { passive: true });
-    }
-  }
-
-  function initCursorEffect() {
-    syncCursorEnabled();
-  }
-
-  /* =======================================================
-     KHỞI CHẠY AN TOÀN
-     ======================================================= */
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init, { once: true });
-  } else {
-    init();
-  }
-})();
+    if (dist > 0.35)
