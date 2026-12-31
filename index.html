@@ -2,237 +2,397 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#FFF8F9" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#fff5f8" />
+  <meta name="color-scheme" content="light" />
   <title>BẠN NHỎ CỦA TOII</title>
 
-  <!-- Đường dẫn chính thức của trang web -->
-  <link rel="canonical" href="https://meinschatz.vercel.app/" />
+  <link rel="icon" type="image/png" href="logongoisaonho.png" />
 
-  <!-- Thẻ preview gọn đẹp khi gửi link qua Messenger / Zalo -->
-  <meta name="description" content="Một góc nhỏ khép lại 2026 và đón năm mới 2027 dành riêng cho Bình." />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://meinschatz.vercel.app/" />
-  <meta property="og:title" content="Gửi Bình · 2027" />
-  <meta property="og:description" content="Hilu, hết năm 2026 ròi nè. Vô xem thử web này có gì nha." />
-  <meta property="og:image" content="https://meinschatz.vercel.app/ngoisaonho.png" />
-
-  <!-- Nạp trước 2 ảnh lá bài để lúc chuyển màn và lật 3D không bị nháy trắng -->
-  <link rel="preload" as="image" href="ngoisaonho.png" />
-  <link rel="preload" as="image" href="ngoisaonhomattruoc.png" />
-
-  <!-- Kết nối sớm và tải font chữ tiếng Việt (Quicksand + Be Vietnam Pro) -->
+  <!-- Font chữ tiếng Việt: Quicksand & Be Vietnam Pro -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;1,400&family=Quicksand:wght@500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Quicksand:wght@600;700&display=swap"
     rel="stylesheet"
   />
 
-  <!-- Tách riêng bố cục và chuyển động -->
+  <!-- Tải trước ảnh mặt úp/ngửa & logo để lật bài và hiển thị mượt ngay -->
+  <link rel="preload" as="image" href="logongoisaonho.png" />
+  <link rel="preload" as="image" href="ngoisaonho.png" />
+  <link rel="preload" as="image" href="ngoisaonhomattruoc.png" />
+
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="animations.css" />
 </head>
 <body>
-  <!-- Nền sao bụi nhẹ -->
-  <div class="bg-stars" id="bg-stars" aria-hidden="true"></div>
+  <!-- Lớp sao bụi nền đa sắc -->
+  <div id="bg-stars" class="bg-stars" aria-hidden="true"></div>
 
-  <!-- Thanh nút nổi gọn góc trên bên phải: Lịch sử + Nhạc nền -->
-  <div class="floating-top" aria-label="Tiện ích trang">
+  <!-- Hiệu ứng ngôi sao pastel bám chuột & vệt sao (chỉ hiện trên máy tính) -->
+  <div class="cursor-glow" aria-hidden="true"></div>
+  <div class="cursor-trail-layer" aria-hidden="true"></div>
+
+  <!-- Logo góc trên bên trái: bấm để quay về nơi bắt đầu & phát lại nhạc -->
+  <button
+    type="button"
+    id="btn-logo"
+    class="floating-logo"
+    aria-label="Quay về nơi bắt đầu và phát lại nhạc"
+    title="Về đầu trang"
+  >
+    <img src="logongoisaonho.png" alt="Ngôi sao nhỏ" />
+  </button>
+
+  <!-- Cụm nút tiện ích góc trên bên phải: Lịch sử & Nhạc nền -->
+  <div class="floating-top">
     <button
       type="button"
-      class="icon-btn"
       id="btn-history"
-      aria-label="Xem lịch sử thao tác chính"
-      title="Lịch sử thao tác"
+      class="icon-btn"
+      aria-label="Xem lịch sử mở lá bài"
+      title="Lịch sử mở bài"
     >
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="9"></circle>
-        <polyline points="12 7 12 12 15.5 14"></polyline>
+      <svg
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+        <path d="M3 3v5h5" />
+        <path d="M12 7v5l3 2" />
       </svg>
     </button>
 
     <button
       type="button"
-      class="icon-btn"
       id="btn-audio"
-      aria-label="Bật hoặc tắt nhạc nền"
+      class="icon-btn"
       aria-pressed="false"
-      title="Bật / tắt nhạc"
+      aria-label="Bật nhạc nền"
+      title="Bật nhạc nền"
     >
-      <svg class="icon-sound-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-        <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
-        <path d="M18.5 5.5a9 9 0 0 1 0 13"></path>
+      <!-- Icon đang bật nhạc -->
+      <svg
+        class="icon-sound-on"
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
       </svg>
-      <svg class="icon-sound-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-        <line x1="22" y1="9" x2="16" y2="15"></line>
-        <line x1="16" y1="9" x2="22" y2="15"></line>
+      <!-- Icon đang tắt nhạc -->
+      <svg
+        class="icon-sound-off"
+        viewBox="0 0 24 24"
+        width="20"
+        height="20"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+        <line x1="23" y1="9" x2="17" y2="15" />
+        <line x1="17" y1="9" x2="23" y2="15" />
       </svg>
     </button>
   </div>
 
-  <!-- Khung chứa 4 màn hình chính -->
-  <main class="app-shell" id="app-shell">
-
-    <!-- MÀN 1: Khung thông báo mở đầu -->
-    <section class="screen is-active" id="screen-intro" aria-hidden="false" aria-labelledby="intro-title">
+  <!-- Khung 4 màn hình chính -->
+  <main id="app-shell" class="app-shell">
+    <!-- MÀN 1: Lời mở đầu -->
+    <section id="screen-intro" class="screen is-active" aria-hidden="false">
       <div class="notice-card">
-        <h1 class="notice-title" id="intro-title">Ừm...</h1>
+        <h1 class="notice-title">Ừm...</h1>
         <p class="notice-text">
-          Hilu, hết năm 2026 ròi nè. Tự nhiên hết năm một cái máy tui nó cứ hiện web này lên hà,
-          cũng không biết đó là gì nữa. Hay là... Bình vô xem thử web này có nội dung là gì thử nhaa.
+          Trước khi bước sang năm 2027, tui có chuẩn bị vài lá bài nhỏ xinh gửi
+          riêng cho Bình nè. Cứ từ từ mở từng lá xem có gì bên trong nha.
         </p>
-        <button type="button" class="primary-btn" id="btn-start">Nhấn ở đây nè</button>
+        <button type="button" id="btn-start" class="primary-btn">
+          Bắt đầu
+        </button>
       </div>
     </section>
 
-    <!-- MÀN 2: Bàn 4 lá bài Recap 2026 -> 2027 -->
-    <section class="screen" id="screen-recap" aria-hidden="true" aria-labelledby="recap-title">
+    <!-- MÀN 2: Bàn 4 lá Recap -->
+    <section id="screen-recap" class="screen" aria-hidden="true">
       <header class="stage-header">
-        <h2 class="stage-title" id="recap-title">Chọn 1 trong 4 lá bài:</h2>
-        <p class="stage-subtitle">Bình chọn vào mấy lá bài ở dưới xem thử những lá đó viết gì nhaa.</p>
-        <p class="progress-badge" id="recap-progress" aria-live="polite">Đã mở 0 / 4 lá</p>
+        <h2 class="stage-title">Cùng nhìn lại một chút nha</h2>
+        <p class="stage-subtitle">
+          Bình chạm chọn từng lá bài bất kỳ để lần lượt mở hết 4 lá nhé.
+        </p>
+        <p id="recap-progress" class="progress-badge" aria-live="polite">
+          Đã mở 0 / 4 lá
+        </p>
       </header>
 
-      <div class="card-grid" id="recap-board" role="group" aria-label="4 lá bài tổng kết">
-        <button type="button" class="card-slot" data-slot="0" aria-label="Chọn lá bài thứ nhất">
-          <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
+      <div id="recap-board" class="card-grid" aria-label="Bàn 4 lá bài Recap">
+        <button
+          type="button"
+          class="card-slot"
+          data-slot="0"
+          aria-label="Lá bài Recap số 1"
+        >
+          <img src="ngoisaonho.png" alt="" />
         </button>
-        <button type="button" class="card-slot" data-slot="1" aria-label="Chọn lá bài thứ hai">
-          <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
+        <button
+          type="button"
+          class="card-slot"
+          data-slot="1"
+          aria-label="Lá bài Recap số 2"
+        >
+          <img src="ngoisaonho.png" alt="" />
         </button>
-        <button type="button" class="card-slot" data-slot="2" aria-label="Chọn lá bài thứ ba">
-          <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
+        <button
+          type="button"
+          class="card-slot"
+          data-slot="2"
+          aria-label="Lá bài Recap số 3"
+        >
+          <img src="ngoisaonho.png" alt="" />
         </button>
-        <button type="button" class="card-slot" data-slot="3" aria-label="Chọn lá bài thứ tư">
-          <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
+        <button
+          type="button"
+          class="card-slot"
+          data-slot="3"
+          aria-label="Lá bài Recap số 4"
+        >
+          <img src="ngoisaonho.png" alt="" />
         </button>
       </div>
     </section>
 
-    <!-- MÀN 3: Khung thông báo chuyển tiếp "Chờ chút..." -->
-    <section class="screen" id="screen-bridge" aria-hidden="true" aria-labelledby="bridge-title">
+    <!-- MÀN 3: Chuyển tiếp sang Rút thăm -->
+    <section id="screen-bridge" class="screen" aria-hidden="true">
       <div class="notice-card">
-        <h2 class="notice-title" id="bridge-title">Chờ chút...</h2>
+        <h2 class="notice-title">Chờ chút...</h2>
         <p class="notice-text">
-          Đọc xong hết ròi thì giờ tới lúc mình rút thăm may mắn để nhận thông điệp cho năm 2027 này nhaa.
+          Chưa hết đâu nha! Vẫn còn 4 thông điệp năm mới 2027 đang chờ Bình tự
+          tay rút thăm đó. Sẵn sàng chưa nè?
         </p>
-        <button type="button" class="primary-btn" id="btn-go-draw">Rút thăm</button>
+        <button type="button" id="btn-go-draw" class="primary-btn">
+          Rút thăm
+        </button>
       </div>
     </section>
 
-    <!-- MÀN 4: Không gian rút thăm may mắn 2027 (có xáo bài) -->
-    <section class="screen" id="screen-draw" aria-hidden="true" aria-labelledby="draw-title">
+    <!-- MÀN 4: Bàn 4 lá Rút thăm 2027 -->
+    <section id="screen-draw" class="screen" aria-hidden="true">
       <header class="stage-header">
-        <h2 class="stage-title" id="draw-title">Rút thăm may mắn 2027</h2>
-        <p class="stage-subtitle" id="draw-subtitle">Bình chạm chọn một lá bất kỳ để nhận thông điệp năm mới nhaa.</p>
+        <h2 class="stage-title">Rút thăm thông điệp 2027</h2>
+        <p id="draw-subtitle" class="stage-subtitle" aria-live="polite">
+          Bình chạm chọn một lá bất kỳ để nhận thông điệp năm mới nhaa.
+        </p>
       </header>
 
-      <div class="card-grid is-draw-mode" id="draw-board" role="group" aria-label="4 lá bài rút thăm năm 2027">
-        <button type="button" class="card-slot" data-draw-slot="0" aria-label="Rút lá bài số 1">
-          <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
+      <div
+        id="draw-board"
+        class="card-grid"
+        aria-label="Bàn 4 lá bài Rút thăm năm mới 2027"
+      >
+        <button
+          type="button"
+          class="card-slot"
+          data-draw-slot="0"
+          aria-label="Lá bài rút thăm số 1"
+        >
+          <img src="ngoisaonho.png" alt="" />
         </button>
-        <button type="button" class="card-slot" data-draw-slot="1" aria-label="Rút lá bài số 2">
-          <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
+        <button
+          type="button"
+          class="card-slot"
+          data-draw-slot="1"
+          aria-label="Lá bài rút thăm số 2"
+        >
+          <img src="ngoisaonho.png" alt="" />
         </button>
-        <button type="button" class="card-slot" data-draw-slot="2" aria-label="Rút lá bài số 3">
-          <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
+        <button
+          type="button"
+          class="card-slot"
+          data-draw-slot="2"
+          aria-label="Lá bài rút thăm số 3"
+        >
+          <img src="ngoisaonho.png" alt="" />
         </button>
-        <button type="button" class="card-slot" data-draw-slot="3" aria-label="Rút lá bài số 4">
-          <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
+        <button
+          type="button"
+          class="card-slot"
+          data-draw-slot="3"
+          aria-label="Lá bài rút thăm số 4"
+        >
+          <img src="ngoisaonho.png" alt="" />
         </button>
       </div>
 
-      <div class="stage-actions" id="draw-actions">
-        <button type="button" class="secondary-btn" id="btn-reshuffle">Xáo lại bài</button>
-        <button type="button" class="text-btn" id="btn-restart">Xem lại từ đầu</button>
+      <div class="stage-actions">
+        <button type="button" id="btn-reshuffle" class="secondary-btn">
+          Xáo bài lại
+        </button>
+        <button type="button" id="btn-restart" class="text-btn">
+          Xem lại từ đầu
+        </button>
       </div>
     </section>
   </main>
 
-  <!-- OVERLAY PHÓNG TO LÁ BÀI (dùng chung cho cả màn Recap & Rút thăm) -->
-  <div class="modal" id="card-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="card-title">
-    <div class="modal-backdrop" id="card-modal-backdrop"></div>
+  <!-- MODAL PHÓNG TO & LẬT LÁ BÀI 3D -->
+  <div
+    id="card-modal"
+    class="modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="card-title"
+    aria-hidden="true"
+  >
+    <div id="card-modal-backdrop" class="modal-backdrop"></div>
 
     <div class="modal-card-wrapper">
       <div class="card-flip-scene">
-        <div class="card-flipper" id="card-flipper">
+        <div id="card-flipper" class="card-flipper">
           <div class="card-face card-face-back">
-            <img src="ngoisaonho.png" alt="Mặt sau lá bài Ngôi sao nhỏ" decoding="async" draggable="false" />
+            <img src="ngoisaonho.png" alt="" />
           </div>
 
           <div class="card-face card-face-front">
-            <img src="ngoisaonhomattruoc.png" alt="Mặt trước lá bài Ngôi sao nhỏ" decoding="async" draggable="false" />
-            <div class="card-text-layer" id="card-scroll-area">
-              <p class="card-step-label" id="card-step-label"></p>
-              <h3 class="card-title" id="card-title"></h3>
-              <p class="card-subtitle" id="card-subtitle"></p>
-              <p class="card-body" id="card-body"></p>
+            <img src="ngoisaonhomattruoc.png" alt="" />
+            <div id="card-scroll-area" class="card-text-layer">
+              <p id="card-step-label" class="card-step-label"></p>
+              <h3 id="card-title" class="card-title"></h3>
+              <p id="card-subtitle" class="card-subtitle"></p>
+              <p id="card-body" class="card-body"></p>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="modal-actions" id="card-modal-actions">
-        <button type="button" class="primary-btn" id="btn-card-action">Mở lá tiếp theo</button>
+      <div class="modal-actions">
+        <button type="button" id="btn-card-action" class="primary-btn">
+          Mở lá tiếp theo
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- OVERLAY LỊCH SỬ THAO TÁC CHÍNH (lưu trong localStorage) -->
-  <div class="modal" id="history-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="history-title">
-    <div class="modal-backdrop" id="history-modal-backdrop"></div>
+  <!-- MODAL LỊCH SỬ MỞ LÁ BÀI -->
+  <div
+    id="history-modal"
+    class="modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="history-modal-title"
+    aria-hidden="true"
+  >
+    <div id="history-modal-backdrop" class="modal-backdrop"></div>
 
     <div class="history-panel">
       <div class="history-header">
-        <h2 class="history-title" id="history-title">Lịch sử thao tác chính</h2>
-        <button type="button" class="icon-btn-sm" id="btn-close-history" aria-label="Đóng lịch sử">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
+        <h2 id="history-modal-title" class="history-title">Lịch sử mở bài</h2>
+        <button
+          type="button"
+          id="btn-close-history"
+          class="icon-btn-sm"
+          aria-label="Đóng lịch sử"
+          title="Đóng"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         </button>
       </div>
 
-      <ul class="history-list" id="history-list"></ul>
+      <ul id="history-list" class="history-list"></ul>
 
       <div class="history-footer">
-        <button type="button" class="text-btn" id="btn-clear-history">Xóa lịch sử</button>
+        <button type="button" id="btn-clear-history" class="text-btn">
+          Xóa tất cả
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- Nút cuộn thông minh -->
+  <!-- Nút cuộn thông minh góc dưới bên phải -->
   <button
     type="button"
-    class="scroll-fab"
     id="btn-scroll"
-    aria-label="Cuộn trang"
+    class="scroll-fab"
     data-direction="down"
+    aria-label="Cuộn xuống dưới"
+    title="Cuộn xuống"
     hidden
   >
-    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <polyline points="6 9 12 15 18 9"></polyline>
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <polyline points="6 9 12 15 18 9" />
     </svg>
   </button>
 
-  <!-- 3 file nhạc nền -->
-  <audio id="audio-intro" src="sayhineversaygoodbye.mp3" loop preload="auto"></audio>
-  <audio id="audio-recap" src="alittledreamofme.mp3" loop preload="metadata"></audio>
-  <audio id="audio-draw" src="cochacyeuladay.mp3" loop preload="metadata"></audio>
+  <!-- 3 thẻ nhạc nền (kiểm tra khớp elementId & src với data.js) -->
+  <audio
+    id="audio-intro"
+    src="sayhineversaygoodbye.mp3"
+    preload="auto"
+    loop
+    playsinline
+  ></audio>
+  <audio
+    id="audio-recap"
+    src="alittledreamofme.mp3"
+    preload="metadata"
+    loop
+    playsinline
+  ></audio>
+  <audio
+    id="audio-draw"
+    src="cochacyeuladay.mp3"
+    preload="metadata"
+    loop
+    playsinline
+  ></audio>
 
-  <noscript>
-    <p style="text-align:center; padding:24px; color:#523941;">
-      Vui lòng bật JavaScript để mở đầy đủ nội dung và âm nhạc của trang web này nha.
-    </p>
-  </noscript>
-
-  <!-- 4 file JS nạp đúng thứ tự -->
-  <script src="data.js" defer></script>
-  <script src="audio.js" defer></script>
-  <script src="history.js" defer></script>
-  <script src="app.js" defer></script>
+  <!-- Nạp đúng thứ tự: data.js luôn phải chạy đầu tiên -->
+  <script src="data.js"></script>
+  <script src="audio.js"></script>
+  <script src="history.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
