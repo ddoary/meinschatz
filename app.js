@@ -14,10 +14,10 @@
      • Rút thăm trộn ngẫu nhiên thật cả vị trí lẫn thông điệp
    - Tách riêng dòng số (vd "05070622053." ở Recap 4) để căn giữa
      dưới phần nội dung chính căn đều 2 bên
-   - Lưu lịch sử đúng chuẩn (kèm nhãn thông điệp đã bốc cho
-     Lịch sử bốc thăm) & nút #btn-draw-history ở Màn 4 mở thẳng
-     tab "Bốc thăm"
-   - Nhấn vào lịch sử sẽ nhảy về đúng đoạn đó
+   - Chỉ lưu Lịch sử bốc thăm (type: "draw" kèm nhãn thông điệp
+     historyLabel từ data.js); không lưu thao tác mở lá Recap
+   - Nhấn vào một lượt trong Lịch sử bốc thăm sẽ nhảy về đúng
+     lá thăm của lần đó
    - Hiệu ứng di chuyển chuột: 100% ngôi sao pastel (ngôi sao bám
      mượt theo chuột + vệt sao 4 cánh + bung sao khi click),
      chỉ bật trên máy tính có chuột thật, tự tắt trên điện thoại
@@ -222,7 +222,7 @@
       return;
     }
 
-    // Tách riêng dãy số ở cuối đoạn (hỗ trợ cả bản chụp lịch sử cũ chưa có \n)
+    // Tách riêng dãy số ở cuối đoạn (Recap 4) để căn giữa riêng
     const normalized = text.replace(/\s+(05070622053\.?)\s*$/, "\n$1");
     const lines = normalized.split("\n");
     const fragment = document.createDocumentFragment();
@@ -443,7 +443,7 @@
       el.btnReshuffle.addEventListener("click", handleReshuffleClick);
     }
 
-    // Nút "Lịch sử bốc thăm" ở Màn 4 -> mở thẳng tab "Bốc thăm"
+    // Nút "Lịch sử bốc thăm" ở Màn 4 (nếu có gắn trong index.html)
     if (el.btnDrawHistory) {
       el.btnDrawHistory.addEventListener("click", handleDrawHistoryClick);
     }
@@ -472,7 +472,7 @@
       closeCardModal();
     });
 
-    // Đồng bộ nút cuộn thông minh mỗi khi đổi tab / xóa / mở / đóng modal Lịch sử
+    // Đồng bộ nút cuộn thông minh mỗi khi mở / đóng / xóa trong Lịch sử bốc thăm
     window.addEventListener("history:rendered", scheduleScrollFabUpdate);
 
     // Đồng bộ số lượng sao nền khi đổi cỡ màn hình qua mốc mobile/desktop
@@ -610,24 +610,6 @@
     markSlotOpened(slotEl);
     triggerTapFeedback(slotEl);
 
-    // Ghi lịch sử chuẩn: "Mở lá bài số X: Tiêu đề" + bản chụp đầy đủ nội dung
-    safeHistoryLog({
-      type: "recap",
-      screen: "recap",
-      cardId: card.id || "",
-      cardNumber,
-      slotIndex,
-      title: `Mở lá bài số ${cardNumber}: ${card.title || "Recap"}`,
-      detail: "",
-      snapshot: {
-        stepLabel: card.stepLabel || `Lá ${cardNumber} / ${RECAP_CARDS.length}`,
-        title: card.title || "",
-        subtitle: card.subtitle || "",
-        body: card.body || "",
-        actionLabel: card.actionLabel || (isLastRecap ? "Hết chưa ta" : "Mở lá tiếp theo")
-      }
-    });
-
     openCardModal({
       mode: "recap",
       card,
@@ -678,7 +660,7 @@
     const historyBadge =
       typeof card.historyLabel === "string" ? card.historyLabel.trim() : "";
 
-    // Ghi lịch sử chuẩn: "Rút thăm may mắn: Lá bài số X" + nhãn thông điệp + bản chụp nội dung
+    // Ghi Lịch sử bốc thăm: "Rút thăm may mắn: Lá bài số X" + nhãn thông điệp + bản chụp nội dung
     safeHistoryLog({
       type: "draw",
       screen: "draw",
@@ -713,12 +695,8 @@
 
   function handleDrawHistoryClick() {
     if (state.isCardModalOpen) return;
-    if (!window.HistoryManager) return;
-
-    if (typeof window.HistoryManager.openTab === "function") {
-      window.HistoryManager.openTab("draw");
-    } else if (typeof window.HistoryManager.open === "function") {
-      window.HistoryManager.open({ tab: "draw" });
+    if (window.HistoryManager && typeof window.HistoryManager.open === "function") {
+      window.HistoryManager.open();
     }
   }
 
@@ -741,135 +719,78 @@
   }
 
   /* =======================================================
-     QUAY LẠI ĐÚNG ĐOẠN & ĐÚNG NỘI DUNG KHI NHẤN VÀO LỊCH SỬ
+     XEM LẠI ĐÚNG LÁ THĂM KHI NHẤN VÀO LỊCH SỬ BỐC THĂM
      ======================================================= */
 
   function handleHistorySelect(entry) {
-    if (!entry || typeof entry !== "object") return;
+    if (!entry || typeof entry !== "object" || entry.type !== "draw") return;
 
     // Hủy sạch hiệu ứng / timer dang dở để nhảy ngay không bị kẹt trạng thái
     cancelActiveShuffle();
     cancelScreenTransition();
 
     const snap = entry.snapshot && typeof entry.snapshot === "object" ? entry.snapshot : null;
+    const slotCount = el.drawSlots.length;
+    const slotIndex =
+      Number.isInteger(entry.slotIndex) && entry.slotIndex >= 0 && entry.slotIndex < slotCount
+        ? entry.slotIndex
+        : Number.isInteger(entry.cardNumber) &&
+            entry.cardNumber >= 1 &&
+            entry.cardNumber <= slotCount
+          ? entry.cardNumber - 1
+          : 0;
 
-    if (entry.type === "recap") {
-      const totalRecap = Math.max(1, RECAP_CARDS.length);
-      const cardNumber = clamp(
-        Number.isInteger(entry.cardNumber) ? entry.cardNumber : 1,
-        1,
-        totalRecap
-      );
-      const slotCount = el.recapSlots.length;
-      const slotIndex =
-        Number.isInteger(entry.slotIndex) && entry.slotIndex >= 0 && entry.slotIndex < slotCount
-          ? entry.slotIndex
-          : clamp(cardNumber - 1, 0, Math.max(0, slotCount - 1));
+    const fallback =
+      (entry.cardId && DRAW_CARDS.find((c) => c.id === entry.cardId)) ||
+      DRAW_CARDS[slotIndex] ||
+      DRAW_CARDS[0] ||
+      {};
+    const restoredCard = {
+      id: entry.cardId || fallback.id || `draw-${slotIndex + 1}`,
+      stepLabel: snap?.stepLabel || fallback.stepLabel || "Rút thăm 2027",
+      title: snap?.title || fallback.title || "Thông điệp 2027",
+      subtitle: snap ? (snap.subtitle || "") : (fallback.subtitle || ""),
+      body: snap?.body || fallback.body || "",
+      actionLabel:
+        snap?.actionLabel || fallback.actionLabel || UI_TEXT.drawCloseButton || "Đóng lại"
+    };
 
-      const fallback = RECAP_CARDS[cardNumber - 1] || {};
-      const isLastRecap = cardNumber >= RECAP_CARDS.length;
-      const restoredCard = {
-        id: entry.cardId || fallback.id || `recap-${cardNumber}`,
-        stepLabel: snap?.stepLabel || fallback.stepLabel || `Lá ${cardNumber} / ${totalRecap}`,
-        title: snap?.title || fallback.title || "Recap 2026",
-        subtitle: snap ? (snap.subtitle || "") : (fallback.subtitle || ""),
-        body: snap?.body || fallback.body || "",
-        actionLabel:
-          snap?.actionLabel ||
-          fallback.actionLabel ||
-          (isLastRecap ? "Hết chưa ta" : "Mở lá tiếp theo")
-      };
+    resetDrawBoardState();
 
-      // Khôi phục bàn Recap đúng tới mốc lá bài này để đọc tiếp mượt mạch
-      resetRecapBoardState();
-      if (el.recapSlots[slotIndex]) {
-        state.openedRecapSlots.add(slotIndex);
-        markSlotOpened(el.recapSlots[slotIndex]);
-      }
-      for (let idx = 0; idx < slotCount && state.openedRecapSlots.size < cardNumber; idx += 1) {
-        if (!state.openedRecapSlots.has(idx)) {
-          state.openedRecapSlots.add(idx);
-          markSlotOpened(el.recapSlots[idx]);
+    // Đưa đúng thông điệp đã lưu về lại đúng ô để không bị lệch hay trùng
+    const existingIdx = state.drawDeck.findIndex((item) => item && item.id === restoredCard.id);
+    if (existingIdx !== -1 && existingIdx !== slotIndex) {
+      const tmp = state.drawDeck[slotIndex];
+      state.drawDeck[slotIndex] = restoredCard;
+      state.drawDeck[existingIdx] = tmp;
+    } else {
+      state.drawDeck[slotIndex] = restoredCard;
+    }
+
+    if (el.drawSlots[slotIndex]) {
+      state.openedDrawSlots.add(slotIndex);
+      markSlotOpened(el.drawSlots[slotIndex]);
+    }
+
+    if (state.openedDrawSlots.size >= DRAW_MAX_PICKS) {
+      el.drawSlots.forEach((btn, idx) => {
+        if (!state.openedDrawSlots.has(idx)) {
+          btn.disabled = true;
+          btn.setAttribute("aria-disabled", "true");
         }
-      }
-      state.recapStep = Math.min(cardNumber, RECAP_CARDS.length);
-      updateRecapProgress(false);
-
-      showScreenImmediate("recap");
-      safeAudioPlay("recap", { fromGesture: true });
-
-      openCardModal({
-        mode: "recap",
-        card: restoredCard,
-        isLastRecap,
-        triggerEl: el.recapSlots[slotIndex] || null
-      });
-      return;
-    }
-
-    if (entry.type === "draw") {
-      const slotCount = el.drawSlots.length;
-      const slotIndex =
-        Number.isInteger(entry.slotIndex) && entry.slotIndex >= 0 && entry.slotIndex < slotCount
-          ? entry.slotIndex
-          : Number.isInteger(entry.cardNumber) &&
-              entry.cardNumber >= 1 &&
-              entry.cardNumber <= slotCount
-            ? entry.cardNumber - 1
-            : 0;
-
-      const fallback =
-        (entry.cardId && DRAW_CARDS.find((c) => c.id === entry.cardId)) ||
-        DRAW_CARDS[slotIndex] ||
-        DRAW_CARDS[0] ||
-        {};
-      const restoredCard = {
-        id: entry.cardId || fallback.id || `draw-${slotIndex + 1}`,
-        stepLabel: snap?.stepLabel || fallback.stepLabel || "Rút thăm 2027",
-        title: snap?.title || fallback.title || "Thông điệp 2027",
-        subtitle: snap ? (snap.subtitle || "") : (fallback.subtitle || ""),
-        body: snap?.body || fallback.body || "",
-        actionLabel:
-          snap?.actionLabel || fallback.actionLabel || UI_TEXT.drawCloseButton || "Đóng lại"
-      };
-
-      resetDrawBoardState();
-
-      // Đưa đúng thông điệp đã lưu về lại đúng ô để không bị lệch hay trùng
-      const existingIdx = state.drawDeck.findIndex((item) => item && item.id === restoredCard.id);
-      if (existingIdx !== -1 && existingIdx !== slotIndex) {
-        const tmp = state.drawDeck[slotIndex];
-        state.drawDeck[slotIndex] = restoredCard;
-        state.drawDeck[existingIdx] = tmp;
-      } else {
-        state.drawDeck[slotIndex] = restoredCard;
-      }
-
-      if (el.drawSlots[slotIndex]) {
-        state.openedDrawSlots.add(slotIndex);
-        markSlotOpened(el.drawSlots[slotIndex]);
-      }
-
-      if (state.openedDrawSlots.size >= DRAW_MAX_PICKS) {
-        el.drawSlots.forEach((btn, idx) => {
-          if (!state.openedDrawSlots.has(idx)) {
-            btn.disabled = true;
-            btn.setAttribute("aria-disabled", "true");
-          }
-        });
-      }
-
-      updateDrawSubtitle();
-      showScreenImmediate("draw");
-      safeAudioPlay("draw", { fromGesture: true });
-
-      openCardModal({
-        mode: "draw",
-        card: restoredCard,
-        isLastRecap: false,
-        triggerEl: el.drawSlots[slotIndex] || null
       });
     }
+
+    updateDrawSubtitle();
+    showScreenImmediate("draw");
+    safeAudioPlay("draw", { fromGesture: true });
+
+    openCardModal({
+      mode: "draw",
+      card: restoredCard,
+      isLastRecap: false,
+      triggerEl: el.drawSlots[slotIndex] || null
+    });
   }
 
   /* =======================================================
