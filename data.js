@@ -81,7 +81,7 @@
     // Chữ giao diện động (tránh rải rác hard-code trong app.js)
     ui: {
       recapProgressTemplate: "Đã mở {done} / {total} lá",
-      drawSubtitleDefault: "Bình chạm chọn một lá bất kỳ để nhận thông điệp năm mới nhaa.",
+      drawSubtitleDefault: "Mấy lá thăm dưới này tính chính xác cao lắm í. Bình bốc thử xem sao nè",
       drawSubtitlePicked: "Đã mở {done} / {total} thông điệp năm 2027. Chọn tiếp hoặc xáo lại nha.",
       drawSubtitleDone: "Mở hết ròi nè. Chúc Bình một năm 2027 thật rực rỡ nha!",
       drawCloseButton: "Đóng lại",
@@ -107,7 +107,7 @@
         id: "recap-1",
         stepLabel: "Lá 1 / 4",
         title: "Recap 2026",
-        subtitle: "Ngôi sao nhỏ đã cố gắng nhiều rồi.",
+        subtitle: "Ngôi sao nhỏ\nđã cố gắng nhiều rồi",
         body: "Trải qua một năm đầy năng suất và hiệu quả, lá bài này muốn nói với ngôi sao đang đọc những dòng này là \"Bình giỏi lắm í\": Vừa đạt được học sinh xuất sắc, vừa có học sinh giỏi lại còn không ngừng nỗ lực, cố gắng để cải thiện điểm số, chứng minh bản thân với gia đình và mọi người. Không chỉ thế mà còn phát triển thêm kỹ năng mềm nữa chứ. Giỏi kinh lun í. Chỉ có điều là... (Mở lá tiếp theo nhe).",
         actionLabel: "Mở lá tiếp theo",
         historyLabel: "Mở lá Recap 1/4"
@@ -135,7 +135,7 @@
         stepLabel: "Lá 4 / 4",
         title: "2027",
         subtitle: "Tiếp tục mê ngôi sao nhỏ nàyy",
-        body: "Chúc Bình 2027 sẽ luôn hoàn thành trên 90% mục tiêu mà mình đã đề ra, đừng quá áp lực các kì thi mà để ảnh hưởng sức khỏe đấy nhá. Năm bạn nhỏ này 18 tuổi, chúc bạn này luôn luôn cute và mãi dễ thương như này nhá. 05070622053.",
+        body: "Chúc Bình 2027 sẽ luôn hoàn thành trên 90% mục tiêu mà mình đã đề ra, đừng quá áp lực các kì thi mà để ảnh hưởng sức khỏe đấy nhá. Năm bạn nhỏ này 18 tuổi, chúc bạn này luôn luôn cute và mãi dễ thương như này nhá.\n05070622053.",
         actionLabel: "Hết chưa ta",
         historyLabel: "Mở lá Recap 4/4"
       }
