@@ -2,7 +2,8 @@
    STYLE.CSS — Bố cục, nền pastel đa sắc nổi bật & Responsive
    Đồng bộ với logongoisaonho.png, ngoisaonho.png & ngoisaonhomattruoc.png
    (Logo linh hoạt 4 màn: hero / bottom-left / bridge / hidden
-    + ngôi sao pastel 4 cánh đi theo chuột)
+    + ngôi sao pastel 4 cánh đi theo chuột
+    + xuống dòng phụ đề, căn đều 2 bên cho 4 lá Recap & căn giữa dòng số)
    ========================================================= */
 
 :root {
@@ -1025,6 +1026,7 @@ body[data-logo-pos="bridge"] .app-shell {
   color: #c85c7e;
 }
 
+/* Hỗ trợ xuống dòng \n (ví dụ Recap 1: "Ngôi sao nhỏ" / "đã cố gắng nhiều rồi") */
 .card-subtitle {
   margin: 0 0 14px;
   font-family: var(--font-display);
@@ -1032,24 +1034,46 @@ body[data-logo-pos="bridge"] .app-shell {
   font-weight: 600;
   line-height: 1.4;
   color: #9b5970;
+  text-align: center;
+  white-space: pre-line;
 }
 
 .card-body {
   margin: 0;
+  width: 100%;
   font-size: clamp(0.83rem, 2.7vw, 0.93rem);
   line-height: 1.66;
   color: var(--text-main);
   white-space: pre-line;
   word-wrap: break-word;
+  overflow-wrap: break-word;
 }
 
-/* Chế độ Rút thăm 2027 (chữ ngắn hơn nên cho to và thoáng) */
+/* 4 lá Recap: căn đều 2 bên cho phần nội dung chính nhìn đều và đẹp mắt */
+.card-text-layer:not(.is-draw-card) .card-body {
+  text-align: justify;
+  text-align-last: left;
+  hyphens: none;
+}
+
+/* Dòng cần căn giữa riêng trong nội dung lá Recap (ví dụ "05070622053." ở Recap 4) */
+.card-body-center {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  text-align: center;
+  text-align-last: center;
+}
+
+/* Chế độ Rút thăm 2027 (chữ ngắn hơn nên giữ căn giữa, to và thoáng) */
 .card-text-layer.is-draw-card .card-body {
   font-family: var(--font-display);
   font-size: clamp(1rem, 3.6vw, 1.18rem);
   font-weight: 700;
   line-height: 1.55;
   color: #7c3b52;
+  text-align: center;
+  text-align-last: center;
 }
 
 .modal-actions {
