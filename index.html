@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="animations.css" />
 </head>
 <body>
-  <!-- Nền sao bụi nhẹ (tối ưu số lượng trong CSS/JS để không giật trên máy yếu) -->
+  <!-- Nền sao bụi nhẹ -->
   <div class="bg-stars" id="bg-stars" aria-hidden="true"></div>
 
   <!-- Thanh nút nổi gọn góc trên bên phải: Lịch sử + Nhạc nền -->
@@ -60,13 +60,11 @@
       aria-pressed="false"
       title="Bật / tắt nhạc"
     >
-      <!-- Icon loa đang bật -->
       <svg class="icon-sound-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
         <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
         <path d="M18.5 5.5a9 9 0 0 1 0 13"></path>
       </svg>
-      <!-- Icon loa đã tắt -->
       <svg class="icon-sound-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
         <line x1="22" y1="9" x2="16" y2="15"></line>
@@ -140,4 +138,101 @@
           <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
         </button>
         <button type="button" class="card-slot" data-draw-slot="2" aria-label="Rút lá bài số 3">
-          <img src="ngoisaonho
+          <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
+        </button>
+        <button type="button" class="card-slot" data-draw-slot="3" aria-label="Rút lá bài số 4">
+          <img src="ngoisaonho.png" alt="Lá bài Ngôi sao nhỏ" loading="eager" decoding="async" draggable="false" />
+        </button>
+      </div>
+
+      <div class="stage-actions" id="draw-actions">
+        <button type="button" class="secondary-btn" id="btn-reshuffle">Xáo lại bài</button>
+        <button type="button" class="text-btn" id="btn-restart">Xem lại từ đầu</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- OVERLAY PHÓNG TO LÁ BÀI (dùng chung cho cả màn Recap & Rút thăm) -->
+  <div class="modal" id="card-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="card-title">
+    <div class="modal-backdrop" id="card-modal-backdrop"></div>
+
+    <div class="modal-card-wrapper">
+      <div class="card-flip-scene">
+        <div class="card-flipper" id="card-flipper">
+          <div class="card-face card-face-back">
+            <img src="ngoisaonho.png" alt="Mặt sau lá bài Ngôi sao nhỏ" decoding="async" draggable="false" />
+          </div>
+
+          <div class="card-face card-face-front">
+            <img src="ngoisaonhomattruoc.png" alt="Mặt trước lá bài Ngôi sao nhỏ" decoding="async" draggable="false" />
+            <div class="card-text-layer" id="card-scroll-area">
+              <p class="card-step-label" id="card-step-label"></p>
+              <h3 class="card-title" id="card-title"></h3>
+              <p class="card-subtitle" id="card-subtitle"></p>
+              <p class="card-body" id="card-body"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions" id="card-modal-actions">
+        <button type="button" class="primary-btn" id="btn-card-action">Mở lá tiếp theo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OVERLAY LỊCH SỬ THAO TÁC CHÍNH (lưu trong localStorage) -->
+  <div class="modal" id="history-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="history-title">
+    <div class="modal-backdrop" id="history-modal-backdrop"></div>
+
+    <div class="history-panel">
+      <div class="history-header">
+        <h2 class="history-title" id="history-title">Lịch sử thao tác chính</h2>
+        <button type="button" class="icon-btn-sm" id="btn-close-history" aria-label="Đóng lịch sử">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <ul class="history-list" id="history-list"></ul>
+
+      <div class="history-footer">
+        <button type="button" class="text-btn" id="btn-clear-history">Xóa lịch sử</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Nút cuộn thông minh -->
+  <button
+    type="button"
+    class="scroll-fab"
+    id="btn-scroll"
+    aria-label="Cuộn trang"
+    data-direction="down"
+    hidden
+  >
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polyline points="6 9 12 15 18 9"></polyline>
+    </svg>
+  </button>
+
+  <!-- 3 file nhạc nền -->
+  <audio id="audio-intro" src="sayhineversaygoodbye.mp3" loop preload="auto"></audio>
+  <audio id="audio-recap" src="alittledreamofme.mp3" loop preload="metadata"></audio>
+  <audio id="audio-draw" src="cochacyeuladay.mp3" loop preload="metadata"></audio>
+
+  <noscript>
+    <p style="text-align:center; padding:24px; color:#523941;">
+      Vui lòng bật JavaScript để mở đầy đủ nội dung và âm nhạc của trang web này nha.
+    </p>
+  </noscript>
+
+  <!-- 4 file JS nạp đúng thứ tự -->
+  <script src="data.js" defer></script>
+  <script src="audio.js" defer></script>
+  <script src="history.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
