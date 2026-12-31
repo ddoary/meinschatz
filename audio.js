@@ -1,10 +1,14 @@
 /* =========================================================
-   AUDIO.JS — Bộ điều khiển 3 bài nhạc nền (chuyển mượt, không đè bài)
-   - Lặp tự động (loop) cho từng bài
-   - Chuyển bài nối tiếp: nhỏ dần bài cũ -> dừng hẳn & reset về 0
-     -> phát bài mới tăng dần âm lượng (hạn chế đè lời giữa 2 bài)
-   - Dùng Web Audio GainNode để fade mượt cả trên iOS Safari
-   - Tự fallback sang audio.volume nếu chạy file:// hoặc trình duyệt cũ
+   AUDIO.JS — Bộ điều khiển 3 bài nhạc nền (mở sẵn tiếng & mượt)
+   - Vào web là tự gọi phát bài mở đầu có tiếng ngay lập tức
+   - Nếu trình duyệt chặn autoplay -> tự bắt lần chạm/click/phím
+     đầu tiên ở bất kỳ đâu trên trang để bật tiếng ngay (trừ nút loa
+     để tránh xung đột bật/tắt)
+   - Chuyển bài nối tiếp: nhỏ dần bài cũ -> dừng & tua về 0
+     -> phát bài mới tăng dần (không đè lời giữa 2 bài)
+   - Desktop / Android dùng el.volume trực tiếp để tránh lỗi
+     AudioContext bị suspended khi tự phát lúc mới mở trang;
+     iOS Safari tự chuyển sang Web Audio GainNode để fade mượt
    ========================================================= */
 
 (() => {
@@ -21,11 +25,15 @@
     400,
     typeof audioConfig.fadeDurationMs === "number" ? audioConfig.fadeDurationMs : 1200
   );
-  // Chia nhịp chuyển bài: nhỏ dần bài cũ rồi mới tăng dần bài mới
   const FADE_OUT_MS = Math.round(TOTAL_FADE_MS * 0.46);
   const FADE_IN_MS = TOTAL_FADE_MS - FADE_OUT_MS;
+  const AUTOPLAY_FADE_IN_MS = 650;
   const TOGGLE_FADE_OUT_MS = 300;
   const TOGGLE_FADE_IN_MS = 420;
+
+  // Danh sách sự kiện mở khóa autoplay khi trình duyệt chặn phát tự động
+  const UNLOCK_EVENTS = ["pointerup", "touchend", "click", "keydown"];
+  const UNLOCK_LISTENER_OPTIONS = { capture: true, passive: true };
 
   // Trạng thái nội bộ
   const tracks = {};
@@ -33,15 +41,19 @@
   let isInitialized = false;
   let isMuted = false;
   let isPlaying = false;
+  let waitingForGesture = false;
+  let unlockListenersAttached = false;
   let currentTrackKey = null;
   let targetTrackKey = null;
 
-  // Token chống xung đột khi bấm chuyển màn nhanh liên tiếp
+  // Token chống xung đột khi bấm chuyển nhanh liên tiếp
   let transitionToken = 0;
   let activeRafId = null;
   let activeFadeFinish = null;
 
-  // Web Audio API (giúp chỉnh âm lượng mượt trên iOS Safari)
+  // Kiểm tra quyền chỉnh el.volume (iOS Safari khóa read-only = 1)
+  let canWriteVolume = true;
+  let needsWebAudioGain = false;
   let audioCtx = null;
   const canTryWebAudio = window.location.protocol !== "file:";
 
@@ -51,31 +63,50 @@
   }
 
   function easeOutPower(t) {
-    // Giảm mượt tự nhiên theo cảm nhận tai người
     return Math.pow(1 - t, 1.6);
   }
 
   function easeInPower(t) {
-    // Tăng êm dần từ im lặng, không bị giật tiếng
     return Math.pow(t, 1.5);
   }
 
+  function getFirstTrackKey() {
+    if (TRACK_ORDER.includes("intro")) return "intro";
+    return TRACK_ORDER[0] || null;
+  }
+
+  function detectVolumeWritable(sampleEl) {
+    try {
+      const prev = sampleEl.volume;
+      const probe = Math.abs(prev - 0.5) < 0.05 ? 0.4 : 0.5;
+      sampleEl.volume = probe;
+      const writable = Math.abs(sampleEl.volume - probe) < 0.05;
+      sampleEl.volume = prev;
+      return writable;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /* =======================================================
-     KHỞI TẠO PHẦN TỬ AUDIO & WEB AUDIO CONTEXT
+     KHỞI TẠO & TỰ ĐỘNG PHÁT NHẠC NGAY KHI VÀO WEB
      ======================================================= */
 
   function init() {
     if (isInitialized) return;
     isInitialized = true;
 
+    let sampledEl = null;
+
     TRACK_ORDER.forEach((key) => {
       const cfg = tracksConfig[key];
       const el = cfg?.elementId ? document.getElementById(cfg.elementId) : null;
       if (!el) return;
 
+      if (!sampledEl) sampledEl = el;
+
       el.loop = true;
       el.playsInline = true;
-      el.volume = TARGET_VOLUME;
 
       const track = {
         key,
@@ -86,11 +117,14 @@
         currentGain: 0,
         isPrimed: false,
         isPriming: false,
+        isStarting: false,
+        startedByGesture: false,
+        startToken: 0,
         isActivePlay: false,
         hasError: false
       };
 
-      // Dự phòng trường hợp loop bị bỏ qua hoặc file lỗi tải
+      // Dự phòng nếu loop bị bỏ qua trên một số trình duyệt cũ
       el.addEventListener("ended", () => {
         if (!track.isActivePlay || isMuted) return;
         safeResetTime(el);
@@ -99,6 +133,8 @@
 
       el.addEventListener("error", () => {
         track.hasError = true;
+        track.isStarting = false;
+        track.startedByGesture = false;
         console.warn(`[Audio] Không tải được file nhạc: ${cfg.src || key}`);
         if (currentTrackKey === key && track.isActivePlay) {
           track.isActivePlay = false;
@@ -110,16 +146,29 @@
       tracks[key] = track;
     });
 
-    // Tự gắn nút loa góc trên bên phải nếu có trong index.html
+    if (sampledEl) {
+      canWriteVolume = detectVolumeWritable(sampledEl);
+      needsWebAudioGain = canTryWebAudio && !canWriteVolume;
+    }
+
+    // Đặt âm lượng khởi điểm an toàn cho các thẻ audio
+    TRACK_ORDER.forEach((key) => {
+      const track = tracks[key];
+      if (!track) return;
+      try {
+        track.el.volume = canWriteVolume ? 0 : 1;
+      } catch (_) {}
+    });
+
+    // Gắn nút loa góc trên bên phải
     toggleBtn = document.getElementById("btn-audio");
     if (toggleBtn) {
       toggleBtn.addEventListener("click", () => {
-        // Nếu người dùng bấm loa ngay ở màn đầu (chưa bấm "Nhấn ở đây nè")
         if (!currentTrackKey) {
-          const firstKey = TRACK_ORDER.includes("intro") ? "intro" : TRACK_ORDER[0];
+          const firstKey = getFirstTrackKey();
           if (firstKey) {
             isMuted = false;
-            play(firstKey);
+            play(firstKey, { fromGesture: true, fadeInMs: AUTOPLAY_FADE_IN_MS });
           }
           return;
         }
@@ -127,7 +176,7 @@
       });
     }
 
-    // Nếu tab bị ẩn đúng lúc đang fade -> hoàn tất nhanh để không kẹt giữa chừng
+    // Nếu tab bị ẩn giữa lúc fade -> hoàn tất ngay tránh kẹt nửa âm lượng
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && typeof activeFadeFinish === "function") {
         const finishFn = activeFadeFinish;
@@ -137,23 +186,36 @@
     });
 
     syncToggleButton();
+
+    // Vào web là thử mở sẵn tiếng bài đầu tiên luôn
+    tryAutoplayOnLoad();
   }
 
+  function tryAutoplayOnLoad() {
+    const firstKey = getFirstTrackKey();
+    if (!firstKey || !tracks[firstKey] || tracks[firstKey].hasError) return;
+
+    // Gắn sẵn lắng nghe cử chỉ đầu tiên để lỡ trình duyệt chặn thì chạm đâu cũng lên nhạc
+    attachUnlockListeners();
+    play(firstKey, { isAutoplay: true, fadeInMs: AUTOPLAY_FADE_IN_MS });
+  }
+
+  /* =======================================================
+     WEB AUDIO API (chỉ bật cho iOS Safari / thiết bị khóa volume)
+     ======================================================= */
+
   function ensureWebAudio() {
-    if (!canTryWebAudio) return null;
+    if (!needsWebAudioGain) return null;
 
     if (!audioCtx) {
       const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
       if (!AudioContextCtor) return null;
 
       try {
-        // Tùy chọn iOS 17+ giúp phát nhạc ổn định hơn khi ở chế độ media
         if ("audioSession" in navigator && navigator.audioSession) {
           navigator.audioSession.type = "playback";
         }
-      } catch (_) {
-        // Bỏ qua nếu trình duyệt không cho chỉnh audioSession
-      }
+      } catch (_) {}
 
       try {
         audioCtx = new AudioContextCtor();
@@ -171,22 +233,29 @@
   }
 
   function attachGainNode(track) {
-    if (track.gainNode || !track) return;
+    if (!needsWebAudioGain || !track || track.gainNode) return;
     const ctx = ensureWebAudio();
     if (!ctx) return;
 
     try {
+      const initialGain =
+        track.isActivePlay && !track.el.paused
+          ? track.currentGain > 0
+            ? track.currentGain
+            : 1
+          : track.currentGain;
+
       const source = ctx.createMediaElementSource(track.el);
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(clamp01(track.currentGain), ctx.currentTime);
+      gain.gain.setValueAtTime(clamp01(initialGain), ctx.currentTime);
       source.connect(gain);
       gain.connect(ctx.destination);
 
       track.sourceNode = source;
       track.gainNode = gain;
+      track.currentGain = clamp01(initialGain);
       track.el.volume = 1;
     } catch (_) {
-      // Fallback an toàn về el.volume nếu không tạo được MediaElementSource
       track.sourceNode = null;
       track.gainNode = null;
     }
@@ -200,15 +269,13 @@
       try {
         track.gainNode.gain.setValueAtTime(safeVal, audioCtx.currentTime);
         return;
-      } catch (_) {
-        // Nếu AudioContext lỗi tạm thời, thử fallback xuống el.volume
-      }
+      } catch (_) {}
     }
 
-    try {
-      track.el.volume = safeVal;
-    } catch (_) {
-      // Một số phiên bản iOS Safari khóa el.volume ở chế độ read-only
+    if (canWriteVolume) {
+      try {
+        track.el.volume = safeVal;
+      } catch (_) {}
     }
   }
 
@@ -217,29 +284,65 @@
       if (el.readyState > 0 || el.currentTime > 0) {
         el.currentTime = 0;
       }
-    } catch (_) {
-      // Bỏ qua nếu file chưa sẵn sàng seek
-    }
+    } catch (_) {}
   }
 
   function stopTrackImmediate(track, resetToStart = true) {
     track.isActivePlay = false;
     track.isPriming = false;
+    track.isStarting = false;
+    track.startedByGesture = false;
     setTrackGain(track, 0);
     track.el.muted = false;
     try {
       track.el.pause();
-    } catch (_) {
-      // Bỏ qua nếu pause lỗi trên thiết bị cũ
-    }
+    } catch (_) {}
     if (resetToStart) {
       safeResetTime(track.el);
     }
   }
 
   /* =======================================================
-     MỞ KHÓA AUTOPLAY TRÊN iOS / MOBILE & NẠP TRƯỚC BÀI KẾ TIẾP
+     MỞ KHÓA AUTOPLAY Ở LẦN CHẠM ĐẦU TIÊN & NẠP TRƯỚC BÀI SAU
      ======================================================= */
+
+  function handleGlobalUnlock(event) {
+    if (isMuted || isPlaying) {
+      detachUnlockListeners();
+      return;
+    }
+
+    // Nhường quyền xử lý cho nút loa nếu cú chạm đầu tiên đúng vào nút loa
+    const target = event.target;
+    if (target && typeof target.closest === "function" && target.closest("#btn-audio")) {
+      return;
+    }
+
+    if (event.type === "keydown" && (event.metaKey || event.ctrlKey || event.altKey)) {
+      return;
+    }
+
+    const keyToPlay = targetTrackKey || currentTrackKey || getFirstTrackKey();
+    if (!keyToPlay || !tracks[keyToPlay] || tracks[keyToPlay].hasError) return;
+
+    play(keyToPlay, { fromGesture: true, fadeInMs: AUTOPLAY_FADE_IN_MS });
+  }
+
+  function attachUnlockListeners() {
+    if (unlockListenersAttached) return;
+    unlockListenersAttached = true;
+    UNLOCK_EVENTS.forEach((evt) => {
+      document.addEventListener(evt, handleGlobalUnlock, UNLOCK_LISTENER_OPTIONS);
+    });
+  }
+
+  function detachUnlockListeners() {
+    if (!unlockListenersAttached) return;
+    unlockListenersAttached = false;
+    UNLOCK_EVENTS.forEach((evt) => {
+      document.removeEventListener(evt, handleGlobalUnlock, UNLOCK_LISTENER_OPTIONS);
+    });
+  }
 
   function primeTrackSilently(track) {
     if (!track || track.isPrimed || track.isPriming || track.isActivePlay || track.hasError) {
@@ -268,7 +371,6 @@
     playPromise
       .then(() => {
         track.isPrimed = true;
-        // Nếu người dùng đã chuyển sang đúng bài này trong lúc đang prime thì không được dừng nó
         if (targetTrackKey === track.key || track.isActivePlay || !track.isPriming) {
           track.isPriming = false;
           track.el.muted = false;
@@ -287,8 +389,10 @@
       });
   }
 
-  function unlock(preferredKey = null) {
+  function unlock(preferredKey = null, fromUserGesture = true) {
     if (!isInitialized) init();
+    if (!fromUserGesture || !needsWebAudioGain) return;
+
     ensureWebAudio();
 
     TRACK_ORDER.forEach((key) => {
@@ -306,13 +410,14 @@
     const nextTrack = tracks[TRACK_ORDER[idx + 1]];
     if (nextTrack && !nextTrack.hasError && nextTrack.el.readyState === 0) {
       try {
+        nextTrack.el.preload = "auto";
         nextTrack.el.load();
       } catch (_) {}
     }
   }
 
   /* =======================================================
-     BỘ CHẠY FADE (CÓ HỦY AN TOÀN KHI BẤM LIÊN TỤC)
+     BỘ CHẠY FADE (hủy an toàn khi đổi bài / bấm liên tục)
      ======================================================= */
 
   function cancelActiveFade() {
@@ -364,13 +469,13 @@
 
   function getActiveTracks(excludeKey = null) {
     return TRACK_ORDER.map((key) => tracks[key]).filter((track) => {
-      if (!track || keyEquals(track.key, excludeKey)) return false;
-      return track.currentGain > 0.002 || track.isActivePlay || (!track.el.paused && !track.isPriming);
+      if (!track || (excludeKey !== null && track.key === excludeKey)) return false;
+      return (
+        track.currentGain > 0.002 ||
+        track.isActivePlay ||
+        (!track.el.paused && !track.isPriming)
+      );
     });
-  }
-
-  function keyEquals(a, b) {
-    return a !== null && b !== null && a === b;
   }
 
   /* =======================================================
@@ -382,18 +487,30 @@
     const nextTrack = tracks[trackKey];
     if (!nextTrack || nextTrack.hasError) return;
 
-    const { restart = false } = options;
+    const {
+      restart = false,
+      isAutoplay = false,
+      fromGesture = !isAutoplay,
+      fadeInMs = FADE_IN_MS
+    } = options;
 
-    // Nếu đang ở đúng bài đó và đang phát ổn định thì giữ nguyên mạch nhạc
-    if (!restart && currentTrackKey === trackKey && nextTrack.isActivePlay && !isMuted) {
+    // Nếu bài đích đang phát hoặc vừa được kích hoạt bằng cử chỉ thật -> giữ nguyên không cắt nhịp
+    if (
+      !restart &&
+      targetTrackKey === trackKey &&
+      !isMuted &&
+      ((nextTrack.isActivePlay && !nextTrack.el.paused) ||
+        (nextTrack.isStarting && (nextTrack.startedByGesture || isAutoplay)))
+    ) {
       syncToggleButton();
       return;
     }
 
-    // Nếu người dùng đã chủ động tắt tiếng, chỉ ghi nhớ bài cần phát cho lần bật lại
+    // Nếu người dùng đã chủ động tắt tiếng, chỉ ghi nhớ bài tương ứng màn hiện tại
     if (isMuted) {
       transitionToken += 1;
       cancelActiveFade();
+      detachUnlockListeners();
       targetTrackKey = trackKey;
       currentTrackKey = trackKey;
       TRACK_ORDER.forEach((key) => {
@@ -410,20 +527,21 @@
     const token = ++transitionToken;
     cancelActiveFade();
 
-    // Đánh dấu bài đích trước khi unlock để không bị primeTrack tự pause nhầm
     targetTrackKey = trackKey;
     currentTrackKey = trackKey;
     nextTrack.isPriming = false;
     nextTrack.el.muted = false;
 
-    // Mở khóa âm thanh trong đúng thao tác chạm của người dùng
-    unlock(trackKey);
+    // Trên iOS Safari: gắn GainNode ngay trong cử chỉ thật để fade mượt
+    if (fromGesture && needsWebAudioGain) {
+      unlock(trackKey, true);
+    }
 
     const tracksToFadeOut = getActiveTracks(trackKey);
+
     const startNext = () => {
       if (token !== transitionToken) return;
 
-      // Dọn chắc chắn các bài khác đã tắt hoàn toàn trước khi mở bài mới
       TRACK_ORDER.forEach((key) => {
         if (key !== trackKey && tracks[key]) {
           stopTrackImmediate(tracks[key], true);
@@ -436,23 +554,55 @@
         safeResetTime(nextTrack.el);
       }
 
-      const startGain = nextTrack.isActivePlay && !nextTrack.el.paused ? nextTrack.currentGain : 0;
+      const startGain =
+        nextTrack.isActivePlay && !nextTrack.el.paused ? nextTrack.currentGain : 0;
       nextTrack.el.loop = true;
       nextTrack.el.muted = false;
       nextTrack.isPriming = false;
-      setTrackGain(nextTrack, startGain);
+      nextTrack.isStarting = true;
+      nextTrack.startedByGesture = Boolean(fromGesture);
+      nextTrack.startToken = token;
 
-      const playPromise = nextTrack.el.play();
-      const onStarted = () => {
+      // Nếu thiết bị khóa volume (iOS) mà chưa có GainNode -> giữ mức mặc định 1
+      if (!canWriteVolume && !nextTrack.gainNode) {
+        nextTrack.currentGain = 1;
+      } else {
+        setTrackGain(nextTrack, startGain);
+      }
+
+      let playPromise;
+      try {
+        playPromise = nextTrack.el.play();
+      } catch (err) {
+        onBlocked(err);
+        return;
+      }
+
+      function onStarted() {
+        if (nextTrack.startToken === token) {
+          nextTrack.isStarting = false;
+        }
         if (token !== transitionToken) return;
+
         nextTrack.isActivePlay = true;
         nextTrack.isPrimed = true;
         isPlaying = true;
+        waitingForGesture = false;
+        detachUnlockListeners();
         preloadNextTrack(trackKey);
         syncToggleButton();
 
+        // Thiết bị khóa volume và chưa dùng GainNode -> phát trực tiếp không cần fade
+        if (!canWriteVolume && !nextTrack.gainNode) {
+          nextTrack.currentGain = 1;
+          return;
+        }
+
         const gainGap = Math.max(0, TARGET_VOLUME - startGain);
-        const fadeDuration = Math.max(180, Math.round(FADE_IN_MS * (gainGap / TARGET_VOLUME || 1)));
+        const fadeDuration = Math.max(
+          160,
+          Math.round(fadeInMs * (gainGap / TARGET_VOLUME || 1))
+        );
 
         runFade(
           fadeDuration,
@@ -464,17 +614,23 @@
           },
           token
         );
-      };
+      }
 
-      const onBlocked = (err) => {
+      function onBlocked(err) {
+        if (nextTrack.startToken === token) {
+          nextTrack.isStarting = false;
+          nextTrack.startedByGesture = false;
+        }
         if (token !== transitionToken) return;
         if (err && err.name === "AbortError") return;
+
         nextTrack.isActivePlay = false;
         isPlaying = false;
+        waitingForGesture = true;
         setTrackGain(nextTrack, 0);
+        attachUnlockListeners();
         syncToggleButton();
-        console.warn("[Audio] Trình duyệt tạm chặn tự phát nhạc, bấm nút loa để bật nha.", err);
-      };
+      }
 
       if (playPromise && typeof playPromise.then === "function") {
         playPromise.then(onStarted).catch(onBlocked);
@@ -488,11 +644,22 @@
       return;
     }
 
-    // Nhỏ dần các bài đang phát theo đúng mức âm lượng hiện tại
     const snapshot = tracksToFadeOut.map((track) => ({
       track,
-      startGain: track.currentGain > 0 ? track.currentGain : TARGET_VOLUME
+      startGain:
+        track.currentGain > 0
+          ? track.currentGain
+          : canWriteVolume || track.gainNode
+            ? TARGET_VOLUME
+            : 1
     }));
+
+    if (!canWriteVolume && snapshot.every(({ track }) => !track.gainNode)) {
+      snapshot.forEach(({ track }) => stopTrackImmediate(track, true));
+      startNext();
+      return;
+    }
+
     const maxStart = Math.max(...snapshot.map((item) => item.startGain), 0);
     const fadeOutDuration = Math.max(
       120,
@@ -524,6 +691,8 @@
     if (!isMuted && isPlaying) {
       isMuted = true;
       isPlaying = false;
+      waitingForGesture = false;
+      detachUnlockListeners();
       syncToggleButton();
 
       const activeTracks = getActiveTracks();
@@ -531,8 +700,18 @@
 
       const snapshot = activeTracks.map((track) => ({
         track,
-        startGain: track.currentGain > 0 ? track.currentGain : TARGET_VOLUME
+        startGain:
+          track.currentGain > 0
+            ? track.currentGain
+            : canWriteVolume || track.gainNode
+              ? TARGET_VOLUME
+              : 1
       }));
+
+      if (!canWriteVolume && snapshot.every(({ track }) => !track.gainNode)) {
+        snapshot.forEach(({ track }) => stopTrackImmediate(track, false));
+        return;
+      }
 
       runFade(
         TOGGLE_FADE_OUT_MS,
@@ -544,7 +723,7 @@
         },
         () => {
           snapshot.forEach(({ track }) => {
-            stopTrackImmediate(track, false); // Giữ nguyên vị trí đang nghe
+            stopTrackImmediate(track, false);
           });
         },
         token
@@ -552,9 +731,9 @@
       return;
     }
 
-    // BẬT LẠI TIẾNG: tiếp tục bài hiện tại êm dần lên
+    // BẬT LẠI TIẾNG: phát tiếp bài hiện tại (hoặc bài đầu nếu autoplay bị chặn)
     isMuted = false;
-    const resumeKey = currentTrackKey || (TRACK_ORDER.includes("intro") ? "intro" : TRACK_ORDER[0]);
+    const resumeKey = currentTrackKey || getFirstTrackKey();
     const resumeTrack = resumeKey ? tracks[resumeKey] : null;
     if (!resumeTrack || resumeTrack.hasError) {
       syncToggleButton();
@@ -563,8 +742,11 @@
 
     targetTrackKey = resumeKey;
     currentTrackKey = resumeKey;
-    ensureWebAudio();
-    attachGainNode(resumeTrack);
+
+    if (needsWebAudioGain) {
+      ensureWebAudio();
+      attachGainNode(resumeTrack);
+    }
 
     TRACK_ORDER.forEach((key) => {
       if (key !== resumeKey && tracks[key]) {
@@ -575,15 +757,42 @@
     resumeTrack.isPriming = false;
     resumeTrack.el.muted = false;
     resumeTrack.el.loop = true;
-    setTrackGain(resumeTrack, 0);
+    resumeTrack.isStarting = true;
+    resumeTrack.startedByGesture = true;
+    resumeTrack.startToken = token;
 
-    const playPromise = resumeTrack.el.play();
-    const onResumed = () => {
+    if (!canWriteVolume && !resumeTrack.gainNode) {
+      resumeTrack.currentGain = 1;
+    } else {
+      setTrackGain(resumeTrack, 0);
+    }
+
+    let playPromise;
+    try {
+      playPromise = resumeTrack.el.play();
+    } catch (_) {
+      onBlocked();
+      return;
+    }
+
+    function onResumed() {
+      if (resumeTrack.startToken === token) {
+        resumeTrack.isStarting = false;
+      }
       if (token !== transitionToken) return;
+
       resumeTrack.isActivePlay = true;
       resumeTrack.isPrimed = true;
       isPlaying = true;
+      waitingForGesture = false;
+      detachUnlockListeners();
+      preloadNextTrack(resumeKey);
       syncToggleButton();
+
+      if (!canWriteVolume && !resumeTrack.gainNode) {
+        resumeTrack.currentGain = 1;
+        return;
+      }
 
       runFade(
         TOGGLE_FADE_IN_MS,
@@ -595,14 +804,21 @@
         },
         token
       );
-    };
+    }
 
-    const onBlocked = () => {
+    function onBlocked() {
+      if (resumeTrack.startToken === token) {
+        resumeTrack.isStarting = false;
+        resumeTrack.startedByGesture = false;
+      }
       if (token !== transitionToken) return;
+
       isPlaying = false;
       resumeTrack.isActivePlay = false;
+      waitingForGesture = true;
+      attachUnlockListeners();
       syncToggleButton();
-    };
+    }
 
     if (playPromise && typeof playPromise.then === "function") {
       playPromise.then(onResumed).catch(onBlocked);
@@ -615,19 +831,31 @@
     if (!isInitialized) init();
     const token = ++transitionToken;
     cancelActiveFade();
+    detachUnlockListeners();
 
     const activeTracks = getActiveTracks();
     targetTrackKey = null;
     currentTrackKey = null;
     isPlaying = false;
+    waitingForGesture = false;
     syncToggleButton();
 
     if (activeTracks.length === 0) return;
 
     const snapshot = activeTracks.map((track) => ({
       track,
-      startGain: track.currentGain > 0 ? track.currentGain : TARGET_VOLUME
+      startGain:
+        track.currentGain > 0
+          ? track.currentGain
+          : canWriteVolume || track.gainNode
+            ? TARGET_VOLUME
+            : 1
     }));
+
+    if (!canWriteVolume && snapshot.every(({ track }) => !track.gainNode)) {
+      snapshot.forEach(({ track }) => stopTrackImmediate(track, true));
+      return;
+    }
 
     runFade(
       TOGGLE_FADE_OUT_MS,
@@ -650,7 +878,7 @@
     toggleBtn.setAttribute("aria-pressed", active ? "true" : "false");
     toggleBtn.setAttribute(
       "title",
-      active ? "Tắt nhạc nền" : currentTrackKey ? "Bật lại nhạc nền" : "Bật nhạc nền"
+      active ? "Tắt nhạc nền" : "Bật nhạc nền"
     );
     toggleBtn.setAttribute(
       "aria-label",
@@ -662,7 +890,8 @@
     return {
       currentTrackKey,
       isMuted,
-      isPlaying
+      isPlaying,
+      waitingForGesture
     };
   }
 
@@ -674,4 +903,11 @@
     stop,
     getState
   });
+
+  // Khởi chạy sớm để tự bật nhạc ngay khi mở trang (không chờ app.js)
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else {
+    init();
+  }
 })();
