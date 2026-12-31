@@ -1,6 +1,9 @@
 /* =========================================================
-   APP.JS — Bộ điều phối chính của trang web "Gửi Bình · 2027"
+   APP.JS — Bộ điều phối chính của trang web "Ngôi sao nhỏ"
    - Quản lý 4 màn hình & hiệu ứng chuyển cảnh mượt
+   - Logo góc trên trái (#btn-logo) & nút "Xem lại từ đầu":
+     quay về nơi bắt đầu + tự bật lại nhạc nền từ giây 0:00
+     (kể cả khi trước đó người xem đã tắt loa)
    - Xáo bài trực quan cho cả Màn 2 (Recap) lẫn Màn 4 (Rút thăm 2027)
      • Recap vẫn luôn mở đúng thứ tự nội dung 1 -> 2 -> 3 -> 4
      • Rút thăm trộn ngẫu nhiên thật cả vị trí lẫn thông điệp
@@ -282,6 +285,7 @@
       bgStars: document.getElementById("bg-stars"),
       appShell: document.getElementById("app-shell"),
 
+      btnLogo: document.getElementById("btn-logo"),
       btnStart: document.getElementById("btn-start"),
       btnGoDraw: document.getElementById("btn-go-draw"),
       btnReshuffle: document.getElementById("btn-reshuffle"),
@@ -338,6 +342,11 @@
   }
 
   function bindEvents() {
+    // Logo góc trên bên trái: bấm để quay về nơi bắt đầu & tự mở lại nhạc từ đầu
+    if (el.btnLogo) {
+      el.btnLogo.addEventListener("click", handleRestartClick);
+    }
+
     // Màn 1 -> Màn 2 (giữ/bật nhạc mở đầu & xáo nhẹ 4 lá bài Recap)
     if (el.btnStart) {
       el.btnStart.addEventListener("click", handleStartClick);
@@ -362,6 +371,7 @@
       el.btnReshuffle.addEventListener("click", handleReshuffleClick);
     }
 
+    // Nút "Xem lại từ đầu" ở cuối trang -> về màn intro & tự mở lại nhạc từ đầu
     if (el.btnRestart) {
       el.btnRestart.addEventListener("click", handleRestartClick);
     }
@@ -617,16 +627,21 @@
     shuffleBoard("draw", el.drawBoard, el.drawSlots);
   }
 
+  // Dùng chung cho cả Logo góc trên trái (#btn-logo) lẫn nút "Xem lại từ đầu" (#btn-restart)
   function handleRestartClick() {
-    if (state.isTransitioning || state.isShuffling || state.isCardModalOpen) return;
+    if (state.isCardModalOpen) return;
 
     cancelActiveShuffle();
-    // Quay về mở đầu -> phát lại nhạc intro êm từ đầu (nếu chưa tắt loa)
-    safeAudioPlay("intro", { restart: true, fromGesture: true });
+    cancelScreenTransition();
 
-    resetRecapBoardState();
-    resetDrawBoardState();
-    transitionToScreen("intro");
+    // Quay về nơi bắt đầu & luôn tự mở lại nhạc nền từ giây 0:00 (kể cả khi đang tắt loa)
+    safeAudioPlay("intro", { restart: true, fromGesture: true, forceUnmute: true });
+
+    if (state.currentScreen !== "intro") {
+      resetRecapBoardState();
+      resetDrawBoardState();
+      transitionToScreen("intro");
+    }
   }
 
   /* =======================================================
