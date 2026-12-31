@@ -1,10 +1,14 @@
 /* =========================================================
-   APP.JS — Bộ điều phối chính của trang web "Gửi Bình · 2027"
+   APP.JS — Bộ điều phối chính của trang web "GỬI BẠN NHỎ CỦA TOII"
    - Quản lý 4 màn hình & hiệu ứng chuyển cảnh mượt
-   - Recap: chạm lá nào cũng mở đúng thứ tự 1 -> 2 -> 3 -> 4
-   - Rút thăm 2027: xáo vị trí trực quan + trộn ngẫu nhiên thông điệp
-   - Đồng bộ nhạc nền (audio.js) & lịch sử thao tác chính (history.js)
-   - Nút cuộn thông minh cho cả trang chính, lá bài dài & lịch sử
+   - Xáo bài trực quan cho cả Màn 2 (Recap) lẫn Màn 4 (Rút thăm 2027)
+     • Recap vẫn luôn mở đúng thứ tự nội dung 1 -> 2 -> 3 -> 4
+     • Rút thăm trộn ngẫu nhiên thật cả vị trí lẫn thông điệp
+   - Lưu lịch sử đúng chuẩn (chỉ lưu mở lá Recap / Rút thăm kèm
+     bản chụp nội dung) & nhấn vào lịch sử sẽ nhảy về đúng đoạn đó
+   - Hiệu ứng di chuyển chuột (vầng sáng bám mượt + vết sao pastel)
+     chỉ bật trên máy tính có chuột thật, tự tắt trên điện thoại
+   - Nền sao bụi đa sắc lung linh & nút cuộn thông minh
    ========================================================= */
 
 (() => {
@@ -19,6 +23,7 @@
   const TIMING = DATA.timing || {};
   const UI_TEXT = DATA.ui || {};
   const DRAW_SETTINGS = DATA.drawSettings || {};
+  const RECAP_SETTINGS = DATA.recapSettings || {};
   const RECAP_CARDS = Array.isArray(DATA.recapCards) ? DATA.recapCards : [];
   const DRAW_CARDS = Array.isArray(DATA.drawCards) ? DATA.drawCards : [];
 
@@ -29,21 +34,43 @@
   const SHUFFLE_CYCLES = Math.max(1, getNumber(TIMING.shuffleCycles, 3));
   const SHUFFLE_STEP_MS = getNumber(TIMING.shuffleStepMs, 380);
 
+  const AUTO_SHUFFLE_RECAP = RECAP_SETTINGS.autoShuffleOnEnter !== false;
+  const AUTO_SHUFFLE_DRAW = DRAW_SETTINGS.autoShuffleOnEnter !== false;
   const DRAW_MAX_PICKS = clamp(
     getNumber(DRAW_SETTINGS.maxPicks, DRAW_CARDS.length),
     1,
     Math.max(1, DRAW_CARDS.length)
   );
   const SHUFFLE_MESSAGES = DRAW_SETTINGS.shuffleMessages !== false;
-  const AUTO_SHUFFLE_ON_ENTER = DRAW_SETTINGS.autoShuffleOnEnter !== false;
 
   const SCROLL_THRESHOLD_PX = 28;
   const SCROLL_EDGE_TOLERANCE_PX = 24;
 
-  // Theo dõi thiết lập giảm chuyển động của hệ điều hành / trình duyệt
+  // Bảng màu pastel đa sắc dùng chung cho sao nền & vết di chuyển chuột
+  const DEFAULT_STAR_COLORS = [
+    "#F497B8",
+    "#FCECA5",
+    "#CDBBFF",
+    "#FFC4AD",
+    "#B8E3FF",
+    "#F8BBD0"
+  ];
+  const DEFAULT_CURSOR_COLORS = [
+    "#F28FB2",
+    "#FCECA5",
+    "#CDBBFF",
+    "#FFBA9E",
+    "#FFFFFF"
+  ];
+
+  // Theo dõi thiết lập giảm chuyển động & thiết bị có chuột thật
   const reducedMotionQuery =
     typeof window.matchMedia === "function"
       ? window.matchMedia("(prefers-reduced-motion: reduce)")
+      : null;
+  const finePointerQuery =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(hover: hover) and (pointer: fine)")
       : null;
 
   // Cache phần tử DOM (tìm 1 lần duy nhất khi khởi tạo)
@@ -57,30 +84,50 @@
     isCardModalOpen: false,
     isShuffling: false,
 
-    // Màn Recap (luôn đi theo thứ tự cố định)
+    // Màn Recap (luôn đi theo thứ tự cố định 1 -> 4)
     recapStep: 0,
     openedRecapSlots: new Set(),
 
-    // Màn Rút thăm 2027 (xáo ngẫu nhiên cả vỏ lẫn thông điệp)
+    // Màn Rút thăm 2027 (xáo ngẫu nhiên cả vị trí lẫn thông điệp)
     drawDeck: [],
     openedDrawSlots: new Set(),
 
-    // Thông tin lá đang mở trong modal dùng chung
+    // Lá đang mở trong modal dùng chung
     activeModalMode: null, // "recap" | "draw" | null
     activeCardIsLastRecap: false,
     lastFocusEl: null
   };
 
-  // Quản lý timer & requestAnimationFrame để tránh rò rỉ hoặc chồng thao tác
+  // Quản lý timer & requestAnimationFrame để hủy sạch khi chuyển nhanh
   let screenTimer = null;
   let modalCloseTimer = null;
   let flipTimer = null;
+  let flipScrollTimer = null;
   let badgeBumpTimer = null;
   let readyPulseTimer = null;
   let shuffleTimers = [];
   let scrollUpdateRaf = null;
   let starResizeTimer = null;
   let lastStarTier = null;
+
+  // Bộ điều khiển hiệu ứng di chuyển chuột
+  const cursorState = {
+    enabled: false,
+    bound: false,
+    glowEl: null,
+    trailLayerEl: null,
+    targetX: -500,
+    targetY: -500,
+    currentX: -500,
+    currentY: -500,
+    lastSpawnX: -999,
+    lastSpawnY: -999,
+    lastSpawnTime: 0,
+    lastFrameTime: 0,
+    rafId: null,
+    isVisible: false,
+    activeParticles: 0
+  };
 
   /* =======================================================
      TIỆN ÍCH NHỎ
@@ -96,6 +143,10 @@
 
   function isReducedMotion() {
     return Boolean(reducedMotionQuery && reducedMotionQuery.matches);
+  }
+
+  function hasFinePointer() {
+    return Boolean(finePointerQuery && finePointerQuery.matches);
   }
 
   function getScrollBehavior() {
@@ -120,21 +171,32 @@
     return copy;
   }
 
+  function mergeUniqueColors(primary, fallback) {
+    const seen = new Set();
+    const result = [];
+    []
+      .concat(Array.isArray(primary) ? primary : [], Array.isArray(fallback) ? fallback : [])
+      .forEach((hex) => {
+        if (typeof hex !== "string") return;
+        const clean = hex.trim();
+        const key = clean.toUpperCase();
+        if (clean && !seen.has(key)) {
+          seen.add(key);
+          result.push(clean);
+        }
+      });
+    return result;
+  }
+
   function safeAudioPlay(trackKey, options) {
     if (window.AudioManager && typeof window.AudioManager.play === "function") {
       window.AudioManager.play(trackKey, options);
     }
   }
 
-  function safeAudioStop() {
-    if (window.AudioManager && typeof window.AudioManager.stop === "function") {
-      window.AudioManager.stop();
-    }
-  }
-
-  function safeHistoryLog(type, title, detail) {
+  function safeHistoryLog(payload) {
     if (window.HistoryManager && typeof window.HistoryManager.log === "function") {
-      window.HistoryManager.log(type, title, detail);
+      window.HistoryManager.log(payload);
     }
   }
 
@@ -143,6 +205,15 @@
       return window.HistoryManager.isOpen();
     }
     return Boolean(el.historyModal && el.historyModal.classList.contains("is-open"));
+  }
+
+  function addMediaQueryListener(mq, callback) {
+    if (!mq) return;
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", callback);
+    } else if (typeof mq.addListener === "function") {
+      mq.addListener(callback);
+    }
   }
 
   function clearShuffleTimers() {
@@ -157,6 +228,41 @@
     }, delayMs);
     shuffleTimers.push(id);
     return id;
+  }
+
+  function clearBoardShuffleVisuals(boardEl, slots) {
+    if (boardEl) {
+      boardEl.classList.remove("is-shuffling", "is-ready-pulse");
+    }
+    if (Array.isArray(slots)) {
+      slots.forEach((slotEl) => {
+        slotEl.classList.remove("is-shuffle-move");
+        clearShuffleVars(slotEl);
+      });
+    }
+  }
+
+  function cancelActiveShuffle() {
+    clearShuffleTimers();
+    if (readyPulseTimer !== null) {
+      window.clearTimeout(readyPulseTimer);
+      readyPulseTimer = null;
+    }
+    clearBoardShuffleVisuals(el.recapBoard, el.recapSlots);
+    clearBoardShuffleVisuals(el.drawBoard, el.drawSlots);
+    state.isShuffling = false;
+    setDrawControlsBusy(false);
+  }
+
+  function cancelScreenTransition() {
+    if (screenTimer !== null) {
+      window.clearTimeout(screenTimer);
+      screenTimer = null;
+    }
+    Object.keys(screens).forEach((key) => {
+      if (screens[key]) screens[key].classList.remove("is-leaving");
+    });
+    state.isTransitioning = false;
   }
 
   /* =======================================================
@@ -208,29 +314,35 @@
   function init() {
     cacheDom();
 
+    // audio.js tự khởi chạy & thử mở sẵn tiếng ngay khi DOM ready; gọi init() đảm bảo idempotent
     if (window.AudioManager && typeof window.AudioManager.init === "function") {
       window.AudioManager.init();
     }
+
     if (window.HistoryManager && typeof window.HistoryManager.init === "function") {
       window.HistoryManager.init();
+      if (typeof window.HistoryManager.setOnSelect === "function") {
+        window.HistoryManager.setOnSelect(handleHistorySelect);
+      }
     }
 
     prepareDrawDeck();
     updateRecapProgress(false);
     updateDrawSubtitle();
     renderBackgroundStars(true);
+    initCursorEffect();
     bindEvents();
     bindScrollController();
     scheduleScrollFabUpdate();
   }
 
   function bindEvents() {
-    // Màn 1 -> Màn 2 (bắt đầu phát sayhineversaygoodbye.mp3)
+    // Màn 1 -> Màn 2 (giữ/bật nhạc mở đầu & xáo nhẹ 4 lá bài Recap)
     if (el.btnStart) {
       el.btnStart.addEventListener("click", handleStartClick);
     }
 
-    // Màn 2: 4 lá bài Recap (chọn lá nào cũng ra đúng thứ tự 1 -> 4)
+    // Màn 2: 4 lá Recap (chạm lá nào cũng mở đúng thứ tự 1 -> 2 -> 3 -> 4)
     el.recapSlots.forEach((slotEl) => {
       slotEl.addEventListener("click", () => handleRecapSlotClick(slotEl));
     });
@@ -240,7 +352,7 @@
       el.btnGoDraw.addEventListener("click", handleGoDrawClick);
     }
 
-    // Màn 4: 4 lá bài Rút thăm 2027
+    // Màn 4: 4 lá Rút thăm 2027
     el.drawSlots.forEach((slotEl) => {
       slotEl.addEventListener("click", () => handleDrawSlotClick(slotEl));
     });
@@ -262,7 +374,7 @@
       el.cardBackdrop.addEventListener("click", handleCardBackdropClick);
     }
 
-    // Đóng nhanh modal lá bài bằng phím Escape (trừ lá Recap 4 để tránh bỏ sót bước chuyển)
+    // Đóng nhanh modal lá bài bằng phím Escape (trừ lá Recap 4 để giữ nút "Hết chưa ta")
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       if (!state.isCardModalOpen || isHistoryModalOpen()) return;
@@ -272,7 +384,7 @@
       closeCardModal();
     });
 
-    // Cập nhật số lượng sao nền khi đổi cỡ màn hình qua mốc mobile/desktop
+    // Đồng bộ số lượng sao nền khi đổi cỡ màn hình qua mốc mobile/desktop
     window.addEventListener(
       "resize",
       () => {
@@ -287,11 +399,35 @@
       },
       { passive: true }
     );
+
+    // Đồng bộ lại hiệu ứng chuột nếu người dùng đổi cài đặt giảm chuyển động / thiết bị trỏ
+    addMediaQueryListener(reducedMotionQuery, syncCursorEnabled);
+    addMediaQueryListener(finePointerQuery, syncCursorEnabled);
   }
 
   /* =======================================================
      CHUYỂN CẢNH GIỮA 4 MÀN HÌNH
      ======================================================= */
+
+  function showScreenImmediate(nextKey) {
+    const nextScreen = screens[nextKey];
+    if (!nextScreen) return;
+
+    cancelScreenTransition();
+
+    Object.keys(screens).forEach((key) => {
+      const node = screens[key];
+      if (!node) return;
+      const active = key === nextKey;
+      node.classList.toggle("is-active", active);
+      node.classList.remove("is-leaving");
+      node.setAttribute("aria-hidden", active ? "false" : "true");
+    });
+
+    state.currentScreen = nextKey;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    scheduleScrollFabUpdate();
+  }
 
   function transitionToScreen(nextKey, onComplete) {
     const nextScreen = screens[nextKey];
@@ -318,7 +454,6 @@
       state.currentScreen = nextKey;
       state.isTransitioning = false;
 
-      // Đưa trang về đầu mượt gọn khi đổi màn
       window.scrollTo({ top: 0, behavior: "instant" });
       scheduleScrollFabUpdate();
 
@@ -344,15 +479,21 @@
      ======================================================= */
 
   function handleStartClick() {
-    if (state.isTransitioning) return;
+    if (state.isTransitioning || state.isShuffling) return;
 
-    safeAudioPlay("intro");
-    safeHistoryLog("start", "Bắt đầu mở web", "Nhấn nút 'Nhấn ở đây nè'");
-    transitionToScreen("recap");
+    // Giữ bài intro đang phát (hoặc kích hoạt ngay nếu trước đó trình duyệt chặn autoplay)
+    safeAudioPlay("intro", { fromGesture: true });
+    resetRecapBoardState();
+
+    transitionToScreen("recap", () => {
+      if (AUTO_SHUFFLE_RECAP) {
+        shuffleBoard("recap", el.recapBoard, el.recapSlots);
+      }
+    });
   }
 
   function handleRecapSlotClick(slotEl) {
-    if (state.isTransitioning || state.isCardModalOpen) return;
+    if (state.isTransitioning || state.isCardModalOpen || state.isShuffling) return;
 
     const slotIndex = Number.parseInt(slotEl.dataset.slot || "", 10);
     if (!Number.isInteger(slotIndex)) return;
@@ -364,23 +505,35 @@
 
     // Ngay khi chạm lá đầu tiên -> chuyển êm sang alittledreamofme.mp3
     if (state.recapStep === 0) {
-      safeAudioPlay("recap");
+      safeAudioPlay("recap", { fromGesture: true });
     }
 
     state.openedRecapSlots.add(slotIndex);
     state.recapStep += 1;
 
-    // Đánh dấu khóa lá bài vừa chọn ngay lập tức để không thể bấm lại
+    const cardNumber = state.recapStep;
+    const isLastRecap = cardNumber >= RECAP_CARDS.length;
+
     markSlotOpened(slotEl);
     triggerTapFeedback(slotEl);
 
-    const isLastRecap = state.recapStep >= RECAP_CARDS.length;
-
-    safeHistoryLog(
-      "recap",
-      card.historyLabel || `Mở ${card.stepLabel}`,
-      `Chọn lá vị trí số ${slotIndex + 1}`
-    );
+    // Ghi lịch sử chuẩn: "Mở lá bài số X: Tiêu đề" + bản chụp đầy đủ nội dung
+    safeHistoryLog({
+      type: "recap",
+      screen: "recap",
+      cardId: card.id || "",
+      cardNumber,
+      slotIndex,
+      title: `Mở lá bài số ${cardNumber}: ${card.title || "Recap"}`,
+      detail: "",
+      snapshot: {
+        stepLabel: card.stepLabel || `Lá ${cardNumber} / ${RECAP_CARDS.length}`,
+        title: card.title || "",
+        subtitle: card.subtitle || "",
+        body: card.body || "",
+        actionLabel: card.actionLabel || (isLastRecap ? "Hết chưa ta" : "Mở lá tiếp theo")
+      }
+    });
 
     openCardModal({
       mode: "recap",
@@ -391,17 +544,14 @@
   }
 
   function handleGoDrawClick() {
-    if (state.isTransitioning) return;
+    if (state.isTransitioning || state.isShuffling) return;
 
-    // Đảm bảo đúng bài nhạc cochacyeuladay.mp3 đang chạy (nếu đã phát thì giữ nguyên)
-    safeAudioPlay("draw");
-    safeHistoryLog("bridge", "Vào màn rút thăm 2027", "Nhấn nút 'Rút thăm'");
-
+    safeAudioPlay("draw", { fromGesture: true });
     resetDrawBoardState();
 
     transitionToScreen("draw", () => {
-      if (AUTO_SHUFFLE_ON_ENTER) {
-        shuffleDrawBoard();
+      if (AUTO_SHUFFLE_DRAW) {
+        shuffleBoard("draw", el.drawBoard, el.drawSlots);
       }
     });
   }
@@ -421,7 +571,7 @@
     markSlotOpened(slotEl);
     triggerTapFeedback(slotEl);
 
-    // Nếu giới hạn rút < 4 lá và đã đủ lượt -> khóa mờ các lá còn lại (không gắn dấu ✓)
+    // Nếu giới hạn rút < 4 lá và đã đủ lượt -> khóa mờ các lá còn lại
     if (state.openedDrawSlots.size >= DRAW_MAX_PICKS) {
       el.drawSlots.forEach((btn, idx) => {
         if (!state.openedDrawSlots.has(idx)) {
@@ -431,11 +581,25 @@
       });
     }
 
-    safeHistoryLog(
-      "draw",
-      card.historyLabel || "Rút thông điệp 2027",
-      `Chọn lá vị trí số ${slotIndex + 1}`
-    );
+    const drawNumber = slotIndex + 1;
+
+    // Ghi lịch sử chuẩn: "Rút thăm may mắn: Lá bài số X" + bản chụp nội dung đúng lần đó
+    safeHistoryLog({
+      type: "draw",
+      screen: "draw",
+      cardId: card.id || "",
+      cardNumber: drawNumber,
+      slotIndex,
+      title: `Rút thăm may mắn: Lá bài số ${drawNumber}`,
+      detail: "",
+      snapshot: {
+        stepLabel: card.stepLabel || "Rút thăm 2027",
+        title: card.title || "Thông điệp 2027",
+        subtitle: card.subtitle || "",
+        body: card.body || "",
+        actionLabel: card.actionLabel || UI_TEXT.drawCloseButton || "Đóng lại"
+      }
+    });
 
     openCardModal({
       mode: "draw",
@@ -449,15 +613,15 @@
     if (state.isTransitioning || state.isShuffling || state.isCardModalOpen) return;
 
     resetDrawBoardState();
-    safeHistoryLog("reshuffle", "Xáo lại bài rút thăm", "Trộn lại 4 thông điệp 2027");
-    shuffleDrawBoard();
+    shuffleBoard("draw", el.drawBoard, el.drawSlots);
   }
 
   function handleRestartClick() {
     if (state.isTransitioning || state.isShuffling || state.isCardModalOpen) return;
 
-    safeHistoryLog("restart", "Xem lại từ đầu", "Quay về khung thông báo mở đầu");
-    safeAudioStop();
+    cancelActiveShuffle();
+    // Quay về mở đầu -> phát lại nhạc intro êm từ đầu (nếu chưa tắt loa)
+    safeAudioPlay("intro", { restart: true, fromGesture: true });
 
     resetRecapBoardState();
     resetDrawBoardState();
@@ -465,7 +629,139 @@
   }
 
   /* =======================================================
-     QUẢN LÝ TRẠNG THÁI 2 BÀN BÀI & HIỆU ỨNG XÁO BÀI
+     QUAY LẠI ĐÚNG ĐOẠN & ĐÚNG NỘI DUNG KHI NHẤN VÀO LỊCH SỬ
+     ======================================================= */
+
+  function handleHistorySelect(entry) {
+    if (!entry || typeof entry !== "object") return;
+
+    // Hủy sạch hiệu ứng / timer dang dở để nhảy ngay không bị kẹt trạng thái
+    cancelActiveShuffle();
+    cancelScreenTransition();
+
+    const snap = entry.snapshot && typeof entry.snapshot === "object" ? entry.snapshot : null;
+
+    if (entry.type === "recap") {
+      const totalRecap = Math.max(1, RECAP_CARDS.length);
+      const cardNumber = clamp(
+        Number.isInteger(entry.cardNumber) ? entry.cardNumber : 1,
+        1,
+        totalRecap
+      );
+      const slotCount = el.recapSlots.length;
+      const slotIndex =
+        Number.isInteger(entry.slotIndex) && entry.slotIndex >= 0 && entry.slotIndex < slotCount
+          ? entry.slotIndex
+          : clamp(cardNumber - 1, 0, Math.max(0, slotCount - 1));
+
+      const fallback = RECAP_CARDS[cardNumber - 1] || {};
+      const isLastRecap = cardNumber >= RECAP_CARDS.length;
+      const restoredCard = {
+        id: entry.cardId || fallback.id || `recap-${cardNumber}`,
+        stepLabel: snap?.stepLabel || fallback.stepLabel || `Lá ${cardNumber} / ${totalRecap}`,
+        title: snap?.title || fallback.title || "Recap 2026",
+        subtitle: snap ? (snap.subtitle || "") : (fallback.subtitle || ""),
+        body: snap?.body || fallback.body || "",
+        actionLabel:
+          snap?.actionLabel ||
+          fallback.actionLabel ||
+          (isLastRecap ? "Hết chưa ta" : "Mở lá tiếp theo")
+      };
+
+      // Khôi phục bàn Recap đúng tới mốc lá bài này để đọc tiếp mượt mạch
+      resetRecapBoardState();
+      if (el.recapSlots[slotIndex]) {
+        state.openedRecapSlots.add(slotIndex);
+        markSlotOpened(el.recapSlots[slotIndex]);
+      }
+      for (let idx = 0; idx < slotCount && state.openedRecapSlots.size < cardNumber; idx += 1) {
+        if (!state.openedRecapSlots.has(idx)) {
+          state.openedRecapSlots.add(idx);
+          markSlotOpened(el.recapSlots[idx]);
+        }
+      }
+      state.recapStep = Math.min(cardNumber, RECAP_CARDS.length);
+      updateRecapProgress(false);
+
+      showScreenImmediate("recap");
+      safeAudioPlay("recap", { fromGesture: true });
+
+      openCardModal({
+        mode: "recap",
+        card: restoredCard,
+        isLastRecap,
+        triggerEl: el.recapSlots[slotIndex] || null
+      });
+      return;
+    }
+
+    if (entry.type === "draw") {
+      const slotCount = el.drawSlots.length;
+      const slotIndex =
+        Number.isInteger(entry.slotIndex) && entry.slotIndex >= 0 && entry.slotIndex < slotCount
+          ? entry.slotIndex
+          : Number.isInteger(entry.cardNumber) &&
+              entry.cardNumber >= 1 &&
+              entry.cardNumber <= slotCount
+            ? entry.cardNumber - 1
+            : 0;
+
+      const fallback =
+        (entry.cardId && DRAW_CARDS.find((c) => c.id === entry.cardId)) ||
+        DRAW_CARDS[slotIndex] ||
+        DRAW_CARDS[0] ||
+        {};
+      const restoredCard = {
+        id: entry.cardId || fallback.id || `draw-${slotIndex + 1}`,
+        stepLabel: snap?.stepLabel || fallback.stepLabel || "Rút thăm 2027",
+        title: snap?.title || fallback.title || "Thông điệp 2027",
+        subtitle: snap ? (snap.subtitle || "") : (fallback.subtitle || ""),
+        body: snap?.body || fallback.body || "",
+        actionLabel:
+          snap?.actionLabel || fallback.actionLabel || UI_TEXT.drawCloseButton || "Đóng lại"
+      };
+
+      resetDrawBoardState();
+
+      // Đưa đúng thông điệp đã lưu về lại đúng ô để không bị lệch hay trùng
+      const existingIdx = state.drawDeck.findIndex((item) => item && item.id === restoredCard.id);
+      if (existingIdx !== -1 && existingIdx !== slotIndex) {
+        const tmp = state.drawDeck[slotIndex];
+        state.drawDeck[slotIndex] = restoredCard;
+        state.drawDeck[existingIdx] = tmp;
+      } else {
+        state.drawDeck[slotIndex] = restoredCard;
+      }
+
+      if (el.drawSlots[slotIndex]) {
+        state.openedDrawSlots.add(slotIndex);
+        markSlotOpened(el.drawSlots[slotIndex]);
+      }
+
+      if (state.openedDrawSlots.size >= DRAW_MAX_PICKS) {
+        el.drawSlots.forEach((btn, idx) => {
+          if (!state.openedDrawSlots.has(idx)) {
+            btn.disabled = true;
+            btn.setAttribute("aria-disabled", "true");
+          }
+        });
+      }
+
+      updateDrawSubtitle();
+      showScreenImmediate("draw");
+      safeAudioPlay("draw", { fromGesture: true });
+
+      openCardModal({
+        mode: "draw",
+        card: restoredCard,
+        isLastRecap: false,
+        triggerEl: el.drawSlots[slotIndex] || null
+      });
+    }
+  }
+
+  /* =======================================================
+     QUẢN LÝ 2 BÀN BÀI & HIỆU ỨNG XÁO BÀI DÙNG CHUNG
      ======================================================= */
 
   function markSlotOpened(slotEl) {
@@ -485,6 +781,7 @@
   }
 
   function resetRecapBoardState() {
+    clearBoardShuffleVisuals(el.recapBoard, el.recapSlots);
     state.recapStep = 0;
     state.openedRecapSlots.clear();
 
@@ -527,13 +824,8 @@
   }
 
   function resetDrawBoardState() {
-    clearShuffleTimers();
-    state.isShuffling = false;
+    cancelActiveShuffle();
     state.openedDrawSlots.clear();
-
-    if (el.drawBoard) {
-      el.drawBoard.classList.remove("is-shuffling", "is-ready-pulse");
-    }
 
     el.drawSlots.forEach((slotEl) => {
       slotEl.classList.remove("is-opened", "is-tapped", "is-shuffle-move");
@@ -586,27 +878,32 @@
     }
   }
 
-  function shuffleDrawBoard() {
-    if (!el.drawBoard || el.drawSlots.length === 0) return;
+  // Hàm xáo bài dùng chung cho cả bàn Recap (Màn 2) và bàn Rút thăm (Màn 4)
+  function shuffleBoard(boardKey, boardEl, slots) {
+    if (!boardEl || !Array.isArray(slots) || slots.length === 0) return;
 
-    clearShuffleTimers();
-    if (readyPulseTimer !== null) {
-      window.clearTimeout(readyPulseTimer);
-      readyPulseTimer = null;
-    }
+    cancelActiveShuffle();
 
     if (isReducedMotion()) {
-      el.drawBoard.classList.remove("is-shuffling", "is-ready-pulse");
       scheduleScrollFabUpdate();
       return;
     }
 
-    const boardRect = el.drawBoard.getBoundingClientRect();
+    state.isShuffling = true;
+    if (boardKey === "draw") {
+      setDrawControlsBusy(true);
+    }
+
+    // Gắn .is-shuffling trước khi đo để ngắt animation cardEnter và lấy đúng tọa độ nghỉ
+    boardEl.classList.remove("is-ready-pulse");
+    boardEl.classList.add("is-shuffling");
+    void boardEl.offsetWidth;
+
+    const boardRect = boardEl.getBoundingClientRect();
     const centerX = boardRect.left + boardRect.width / 2;
     const centerY = boardRect.top + boardRect.height / 2;
 
-    // Đo tọa độ thật của từng lá để xáo mượt trên cả hàng ngang (PC) lẫn lưới 2x2 (mobile)
-    const centers = el.drawSlots.map((slotEl) => {
+    const centers = slots.map((slotEl) => {
       const rect = slotEl.getBoundingClientRect();
       return {
         x: rect.left + rect.width / 2,
@@ -614,17 +911,12 @@
       };
     });
 
-    state.isShuffling = true;
-    setDrawControlsBusy(true);
-    el.drawBoard.classList.remove("is-ready-pulse");
-    el.drawBoard.classList.add("is-shuffling");
-
     const applyShuffleStep = (cycleIndex) => {
       const isGatherBeat = cycleIndex === 0;
       const perm = shuffleArray(centers.map((_, idx) => idx));
       const zOrder = shuffleArray(centers.map((_, idx) => idx + 2));
 
-      el.drawSlots.forEach((slotEl, idx) => {
+      slots.forEach((slotEl, idx) => {
         const origin = centers[idx];
         let dx = 0;
         let dy = 0;
@@ -632,13 +924,13 @@
         let scale = 0.96;
 
         if (isGatherBeat) {
-          // Nhịp 1: gom nhẹ cả 4 lá vào giữa và xoay lệch kiểu xấp bài
+          // Nhịp đầu: gom nhẹ cả 4 lá vào giữa kiểu xấp bài trên tay
           dx = (centerX - origin.x) * 0.72 + (Math.random() - 0.5) * 14;
           dy = (centerY - origin.y) * 0.72 + (Math.random() - 0.5) * 10;
           rot = (idx % 2 === 0 ? -1 : 1) * (5 + Math.random() * 8);
           scale = 0.94;
         } else {
-          // Các nhịp sau: đổi chéo vị trí thật giữa các ô + rung nhẹ ngẫu nhiên
+          // Các nhịp sau: đổi chéo vị trí thật giữa các ô + xoay nghiêng vui mắt
           const target = centers[perm[idx]];
           const jitterX = (Math.random() - 0.5) * 20;
           const jitterY = (Math.random() - 0.5) * 16;
@@ -657,35 +949,36 @@
       });
     };
 
-    // Chạy lần lượt các nhịp xáo bài nối tiếp nhau
+    const startOffsetMs = 20;
+
     for (let step = 0; step < SHUFFLE_CYCLES; step += 1) {
-      scheduleShuffleTimer(() => applyShuffleStep(step), step * SHUFFLE_STEP_MS);
+      scheduleShuffleTimer(() => applyShuffleStep(step), startOffsetMs + step * SHUFFLE_STEP_MS);
     }
 
-    // Nhịp thu gọn: trả mượt cả 4 lá về lại vị trí gốc
+    // Nhịp thu gọn: trả mượt cả 4 lá về đúng ô gốc
     scheduleShuffleTimer(() => {
-      el.drawSlots.forEach((slotEl) => {
+      slots.forEach((slotEl) => {
         slotEl.classList.remove("is-shuffle-move");
       });
-    }, SHUFFLE_CYCLES * SHUFFLE_STEP_MS);
+    }, startOffsetMs + SHUFFLE_CYCLES * SHUFFLE_STEP_MS);
 
-    // Kết thúc xáo -> mở khóa thao tác và nhún nhẹ báo hiệu sẵn sàng
+    // Kết thúc xáo -> mở khóa thao tác và nhún nhẹ báo hiệu sẵn sàng chọn
     scheduleShuffleTimer(() => {
-      el.drawSlots.forEach(clearShuffleVars);
-      el.drawBoard.classList.remove("is-shuffling");
-      el.drawBoard.classList.add("is-ready-pulse");
+      slots.forEach(clearShuffleVars);
+      boardEl.classList.remove("is-shuffling");
+      boardEl.classList.add("is-ready-pulse");
 
       state.isShuffling = false;
-      setDrawControlsBusy(false);
+      if (boardKey === "draw") {
+        setDrawControlsBusy(false);
+      }
       scheduleScrollFabUpdate();
 
       readyPulseTimer = window.setTimeout(() => {
         readyPulseTimer = null;
-        if (el.drawBoard) {
-          el.drawBoard.classList.remove("is-ready-pulse");
-        }
+        boardEl.classList.remove("is-ready-pulse");
       }, 620);
-    }, (SHUFFLE_CYCLES + 1) * SHUFFLE_STEP_MS);
+    }, startOffsetMs + (SHUFFLE_CYCLES + 1) * SHUFFLE_STEP_MS);
   }
 
   /* =======================================================
@@ -703,13 +996,16 @@
       window.clearTimeout(flipTimer);
       flipTimer = null;
     }
+    if (flipScrollTimer !== null) {
+      window.clearTimeout(flipScrollTimer);
+      flipScrollTimer = null;
+    }
 
     state.activeModalMode = mode;
     state.activeCardIsLastRecap = Boolean(isLastRecap);
     state.lastFocusEl = triggerEl instanceof HTMLElement ? triggerEl : null;
     state.isCardModalOpen = true;
 
-    // Bơm nội dung ngay lúc mở (đảm bảo luôn dùng textContent an toàn)
     if (el.cardStepLabel) el.cardStepLabel.textContent = card.stepLabel || "";
     if (el.cardTitle) el.cardTitle.textContent = card.title || "";
     if (el.cardSubtitle) el.cardSubtitle.textContent = card.subtitle || "";
@@ -725,7 +1021,6 @@
         card.actionLabel || (mode === "draw" ? UI_TEXT.drawCloseButton || "Đóng lại" : "Mở lá tiếp theo");
     }
 
-    // Đặt lại mặt úp trước khi kích hoạt xoay 3D
     el.cardFlipper.classList.remove("is-flipped");
     el.cardModal.classList.remove("is-closing");
     el.cardModal.classList.add("is-open");
@@ -733,7 +1028,7 @@
     el.cardModal.scrollTop = 0;
     document.body.classList.add("is-modal-open");
 
-    // Ép reflow 1 nhịp để đảm bảo hiệu ứng lật chạy đủ từ 0 -> 180deg
+    // Ép reflow 1 nhịp để hiệu ứng lật chạy trọn từ mặt úp sang mặt ngửa
     void el.cardFlipper.offsetWidth;
 
     const flipDelay = isReducedMotion() ? 20 : FLIP_START_DELAY_MS;
@@ -745,8 +1040,10 @@
       scheduleScrollFabUpdate();
     }, flipDelay);
 
-    // Sau khi lật xong, kiểm tra lại chiều cao chữ để hiện/ẩn nút cuộn đúng lúc
-    window.setTimeout(scheduleScrollFabUpdate, flipDelay + CARD_FLIP_MS + 40);
+    flipScrollTimer = window.setTimeout(() => {
+      flipScrollTimer = null;
+      scheduleScrollFabUpdate();
+    }, flipDelay + CARD_FLIP_MS + 40);
 
     if (el.btnCardAction) {
       el.btnCardAction.focus({ preventScroll: true });
@@ -757,9 +1054,7 @@
     if (!state.isCardModalOpen) return;
 
     if (state.activeModalMode === "recap" && state.activeCardIsLastRecap) {
-      // Nhấn "Hết chưa ta" -> chuyển sang cochacyeuladay.mp3 + màn "Chờ chút..."
-      safeAudioPlay("draw");
-      safeHistoryLog("bridge", "Nhấn 'Hết chưa ta'", "Chuyển tới thông báo 'Chờ chút...'");
+      safeAudioPlay("draw", { fromGesture: true });
       closeCardModal({ goToBridge: true });
       return;
     }
@@ -769,7 +1064,6 @@
 
   function handleCardBackdropClick() {
     if (!state.isCardModalOpen) return;
-    // Giữ nguyên modal ở lá Recap 4 để người xem nhấn nút "Hết chưa ta"
     if (state.activeModalMode === "recap" && state.activeCardIsLastRecap) return;
     closeCardModal();
   }
@@ -784,6 +1078,10 @@
     if (flipTimer !== null) {
       window.clearTimeout(flipTimer);
       flipTimer = null;
+    }
+    if (flipScrollTimer !== null) {
+      window.clearTimeout(flipScrollTimer);
+      flipScrollTimer = null;
     }
 
     state.isCardModalOpen = false;
@@ -806,7 +1104,6 @@
       modalCloseTimer = null;
       el.cardModal.classList.remove("is-open", "is-closing");
 
-      // Xóa chữ và úp lại sau khi modal đã ẩn hẳn để tránh nháy ngược nội dung cũ
       if (el.cardFlipper) {
         el.cardFlipper.classList.remove("is-flipped");
       }
@@ -847,7 +1144,7 @@
   }
 
   /* =======================================================
-     NÚT CUỘN THÔNG MINH (tự nhận biết trang, lá bài hay lịch sử)
+     NÚT CUỘN THÔNG MINH (lịch sử -> lá bài -> trang chính)
      ======================================================= */
 
   function getActiveScrollTarget() {
@@ -945,7 +1242,6 @@
       el.historyList.addEventListener("scroll", scheduleScrollFabUpdate, { passive: true });
     }
 
-    // Tự theo dõi khi nội dung đổi chiều cao (font tải xong, resize, đổi màn)
     if (typeof ResizeObserver === "function") {
       const resizeObserver = new ResizeObserver(scheduleScrollFabUpdate);
       if (el.appShell) resizeObserver.observe(el.appShell);
@@ -953,7 +1249,6 @@
       if (el.historyList) resizeObserver.observe(el.historyList);
     }
 
-    // Đồng bộ nút cuộn ngay cả khi history.js tự mở/đóng modal lịch sử
     if (typeof MutationObserver === "function" && el.historyModal) {
       const historyObserver = new MutationObserver(scheduleScrollFabUpdate);
       historyObserver.observe(el.historyModal, {
@@ -968,7 +1263,7 @@
   }
 
   /* =======================================================
-     SAO BỤI NỀN NHẸ (tập trung ở rìa màn hình để giữ độ thoáng)
+     SAO BỤI NỀN ĐA SẮC (tập trung ở rìa để giữa màn luôn thoáng)
      ======================================================= */
 
   function createFourPointStarSvg(size, color) {
@@ -984,7 +1279,7 @@
       "d",
       "M12 1.5C12.8 7.5 16.5 11.2 22.5 12C16.5 12.8 12.8 16.5 12 22.5C11.2 16.5 7.5 12.8 1.5 12C7.5 11.2 11.2 7.5 12 1.5Z"
     );
-    path.setAttribute("fill", color);
+    path.setAttribute("fill", color || "currentColor");
     svg.appendChild(path);
     return svg;
   }
@@ -999,21 +1294,20 @@
 
     const starCfg = DATA.stars || {};
     const count = isMobile
-      ? getNumber(starCfg.countMobile, 8)
-      : getNumber(starCfg.countDesktop, 14);
-    const colors =
-      Array.isArray(starCfg.colors) && starCfg.colors.length > 0
-        ? starCfg.colors
-        : ["#F5B8CC", "#EFA6BF", "#FCECA5"];
+      ? Math.max(12, getNumber(starCfg.countMobile, 12))
+      : Math.max(24, getNumber(starCfg.countDesktop, 24));
+    const colors = mergeUniqueColors(DEFAULT_STAR_COLORS, starCfg.colors);
 
-    // Chia vùng rìa để tránh rơi đúng giữa khung chữ và lá bài
+    // Chia vùng rìa & viền ngoài để nền sinh động hơn mà không đè lên lá bài / chữ
     const edgeZones = [
-      { x: [4, 22], y: [6, 32] },
-      { x: [78, 95], y: [8, 34] },
-      { x: [4, 20], y: [66, 92] },
-      { x: [78, 95], y: [64, 92] },
-      { x: [26, 72], y: [4, 13] },
-      { x: [26, 72], y: [87, 96] }
+      { x: [3, 21], y: [5, 34] },
+      { x: [79, 96], y: [6, 36] },
+      { x: [3, 19], y: [62, 93] },
+      { x: [80, 96], y: [62, 93] },
+      { x: [24, 74], y: [3, 14] },
+      { x: [24, 74], y: [86, 96] },
+      { x: [2, 13], y: [36, 62] },
+      { x: [87, 97], y: [36, 62] }
     ];
 
     const fragment = document.createDocumentFragment();
@@ -1024,19 +1318,25 @@
       const topPct = zone.y[0] + Math.random() * (zone.y[1] - zone.y[0]);
       const color = colors[i % colors.length];
       const isSparkle = i % 3 !== 0;
-      const size = isSparkle ? 12 + Math.round(Math.random() * 10) : 5 + Math.round(Math.random() * 4);
+      const size = isSparkle
+        ? 13 + Math.round(Math.random() * 13)
+        : 6 + Math.round(Math.random() * 6);
 
       const star = document.createElement("span");
       star.className = "bg-star";
       star.style.left = `${leftPct.toFixed(1)}%`;
       star.style.top = `${topPct.toFixed(1)}%`;
-      star.style.setProperty("--star-dur", `${(7 + Math.random() * 6).toFixed(1)}s`);
-      star.style.setProperty("--star-twinkle", `${(3.2 + Math.random() * 3.5).toFixed(1)}s`);
+      star.style.setProperty("--star-dur", `${(6.5 + Math.random() * 5.5).toFixed(1)}s`);
+      star.style.setProperty("--star-twinkle", `${(2.8 + Math.random() * 3.2).toFixed(1)}s`);
       star.style.setProperty("--star-delay", `${(-Math.random() * 6).toFixed(1)}s`);
-      star.style.setProperty("--star-drift-x", `${((Math.random() - 0.5) * 18).toFixed(1)}px`);
-      star.style.setProperty("--star-drift-y", `${(-8 - Math.random() * 16).toFixed(1)}px`);
-      star.style.setProperty("--star-min-op", (0.22 + Math.random() * 0.14).toFixed(2));
-      star.style.setProperty("--star-max-op", (0.58 + Math.random() * 0.25).toFixed(2));
+      star.style.setProperty("--star-drift-x", `${((Math.random() - 0.5) * 22).toFixed(1)}px`);
+      star.style.setProperty("--star-drift-y", `${(-10 - Math.random() * 18).toFixed(1)}px`);
+      star.style.setProperty(
+        "--star-rot",
+        `${((Math.random() > 0.5 ? 1 : -1) * (10 + Math.random() * 18)).toFixed(0)}deg`
+      );
+      star.style.setProperty("--star-min-op", (0.3 + Math.random() * 0.16).toFixed(2));
+      star.style.setProperty("--star-max-op", (0.76 + Math.random() * 0.2).toFixed(2));
 
       if (isSparkle) {
         star.appendChild(createFourPointStarSvg(size, color));
@@ -1051,6 +1351,225 @@
     }
 
     el.bgStars.replaceChildren(fragment);
+  }
+
+  /* =======================================================
+     HIỆU ỨNG DI CHUYỂN CHUỘT (vầng sáng bám mượt + vết sao)
+     Tự tạo DOM nếu index.html chưa có sẵn; tắt trên màn cảm ứng
+     ======================================================= */
+
+  function ensureCursorElements() {
+    if (!cursorState.glowEl) {
+      let glow = document.querySelector(".cursor-glow");
+      if (!glow) {
+        glow = document.createElement("div");
+        glow.className = "cursor-glow";
+        glow.setAttribute("aria-hidden", "true");
+        document.body.appendChild(glow);
+      }
+      cursorState.glowEl = glow;
+    }
+
+    if (!cursorState.trailLayerEl) {
+      let layer = document.querySelector(".cursor-trail-layer");
+      if (!layer) {
+        layer = document.createElement("div");
+        layer.className = "cursor-trail-layer";
+        layer.setAttribute("aria-hidden", "true");
+        document.body.appendChild(layer);
+      }
+      cursorState.trailLayerEl = layer;
+    }
+  }
+
+  function getCursorConfig() {
+    const cfg = DATA.cursor || {};
+    return {
+      enabled: cfg.enabled !== false,
+      maxParticles: Math.max(6, Math.min(24, getNumber(cfg.maxParticles, 18))),
+      colors: mergeUniqueColors(cfg.colors, DEFAULT_CURSOR_COLORS)
+    };
+  }
+
+  function spawnCursorParticle(x, y, isBurst = false) {
+    if (!cursorState.enabled || !cursorState.trailLayerEl) return;
+
+    const cfg = getCursorConfig();
+    while (
+      cursorState.trailLayerEl.childElementCount >= cfg.maxParticles &&
+      cursorState.trailLayerEl.firstElementChild
+    ) {
+      cursorState.trailLayerEl.firstElementChild.remove();
+      cursorState.activeParticles = Math.max(0, cursorState.activeParticles - 1);
+    }
+
+    const isSparkle = Math.random() > 0.34;
+    const size = isBurst
+      ? (isSparkle ? 9 + Math.random() * 8 : 5 + Math.random() * 4)
+      : (isSparkle ? 10 + Math.random() * 8 : 4.5 + Math.random() * 4);
+    const color = cfg.colors[Math.floor(Math.random() * cfg.colors.length)];
+    const dur = Math.round((isBurst ? 560 : 680) + Math.random() * 240);
+
+    let dx;
+    let dy;
+    if (isBurst) {
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 20 + Math.random() * 34;
+      dx = Math.cos(angle) * dist;
+      dy = Math.sin(angle) * dist - 8;
+    } else {
+      dx = (Math.random() - 0.5) * 32;
+      dy = -16 - Math.random() * 26;
+    }
+
+    const particle = document.createElement("span");
+    particle.className = isSparkle ? "cursor-particle" : "cursor-particle is-dot";
+    particle.style.left = `${x.toFixed(1)}px`;
+    particle.style.top = `${y.toFixed(1)}px`;
+    particle.style.setProperty("--p-size", `${size.toFixed(1)}px`);
+    particle.style.setProperty("--p-color", color);
+    particle.style.setProperty("--p-dur", `${dur}ms`);
+    particle.style.setProperty("--p-dx", `${dx.toFixed(1)}px`);
+    particle.style.setProperty("--p-dy", `${dy.toFixed(1)}px`);
+    particle.style.setProperty(
+      "--p-rot",
+      `${((Math.random() > 0.5 ? 1 : -1) * (55 + Math.random() * 65)).toFixed(0)}deg`
+    );
+
+    if (isSparkle) {
+      particle.appendChild(createFourPointStarSvg(Math.round(size), "currentColor"));
+    }
+
+    let cleaned = false;
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      particle.remove();
+      cursorState.activeParticles = Math.max(0, cursorState.activeParticles - 1);
+    };
+
+    particle.addEventListener("animationend", cleanup, { once: true });
+    window.setTimeout(cleanup, dur + 120);
+
+    cursorState.trailLayerEl.appendChild(particle);
+    cursorState.activeParticles += 1;
+  }
+
+  function stepCursorGlow(timestamp) {
+    if (!cursorState.enabled || !cursorState.glowEl) {
+      cursorState.rafId = null;
+      return;
+    }
+
+    if (!cursorState.lastFrameTime) {
+      cursorState.lastFrameTime = timestamp;
+    }
+    const dt = Math.min(0.05, Math.max(0.001, (timestamp - cursorState.lastFrameTime) / 1000));
+    cursorState.lastFrameTime = timestamp;
+
+    // Lerp phụ thuộc thời gian để mượt đồng nhất trên cả màn 60Hz lẫn 120Hz
+    const alpha = 1 - Math.exp(-10 * dt);
+    cursorState.currentX += (cursorState.targetX - cursorState.currentX) * alpha;
+    cursorState.currentY += (cursorState.targetY - cursorState.currentY) * alpha;
+
+    cursorState.glowEl.style.transform =
+      `translate3d(${cursorState.currentX.toFixed(1)}px, ${cursorState.currentY.toFixed(1)}px, 0)`;
+
+    const dist = Math.hypot(
+      cursorState.targetX - cursorState.currentX,
+      cursorState.targetY - cursorState.currentY
+    );
+
+    if (dist > 0.35) {
+      cursorState.rafId = window.requestAnimationFrame(stepCursorGlow);
+    } else {
+      cursorState.currentX = cursorState.targetX;
+      cursorState.currentY = cursorState.targetY;
+      cursorState.glowEl.style.transform =
+        `translate3d(${cursorState.currentX.toFixed(1)}px, ${cursorState.currentY.toFixed(1)}px, 0)`;
+      cursorState.lastFrameTime = 0;
+      cursorState.rafId = null;
+    }
+  }
+
+  function handlePointerMove(event) {
+    if (!cursorState.enabled) return;
+    if (event.pointerType && event.pointerType !== "mouse") return;
+
+    const x = event.clientX;
+    const y = event.clientY;
+    cursorState.targetX = x;
+    cursorState.targetY = y;
+
+    if (!cursorState.isVisible && cursorState.glowEl) {
+      cursorState.isVisible = true;
+      cursorState.currentX = x;
+      cursorState.currentY = y;
+      cursorState.glowEl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+      cursorState.glowEl.classList.add("is-active");
+    }
+
+    if (cursorState.rafId === null) {
+      cursorState.lastFrameTime = 0;
+      cursorState.rafId = window.requestAnimationFrame(stepCursorGlow);
+    }
+
+    const now = performance.now();
+    const movedDist = Math.hypot(x - cursorState.lastSpawnX, y - cursorState.lastSpawnY);
+    if (movedDist >= 22 && now - cursorState.lastSpawnTime >= 36) {
+      cursorState.lastSpawnX = x;
+      cursorState.lastSpawnY = y;
+      cursorState.lastSpawnTime = now;
+      spawnCursorParticle(x, y, false);
+    }
+  }
+
+  function handlePointerDown(event) {
+    if (!cursorState.enabled) return;
+    if (event.pointerType && event.pointerType !== "mouse") return;
+
+    for (let i = 0; i < 5; i += 1) {
+      spawnCursorParticle(event.clientX, event.clientY, true);
+    }
+  }
+
+  function hideCursorGlow() {
+    cursorState.isVisible = false;
+    if (cursorState.glowEl) {
+      cursorState.glowEl.classList.remove("is-active");
+    }
+  }
+
+  function syncCursorEnabled() {
+    const cfg = getCursorConfig();
+    const shouldEnable = cfg.enabled && hasFinePointer() && !isReducedMotion();
+    cursorState.enabled = shouldEnable;
+
+    if (!shouldEnable) {
+      hideCursorGlow();
+      if (cursorState.rafId !== null) {
+        window.cancelAnimationFrame(cursorState.rafId);
+        cursorState.rafId = null;
+      }
+      if (cursorState.trailLayerEl) {
+        cursorState.trailLayerEl.replaceChildren();
+        cursorState.activeParticles = 0;
+      }
+      return;
+    }
+
+    ensureCursorElements();
+    if (!cursorState.bound) {
+      cursorState.bound = true;
+      document.addEventListener("pointermove", handlePointerMove, { passive: true });
+      document.addEventListener("pointerdown", handlePointerDown, { passive: true });
+      document.addEventListener("mouseleave", hideCursorGlow, { passive: true });
+      window.addEventListener("blur", hideCursorGlow, { passive: true });
+    }
+  }
+
+  function initCursorEffect() {
+    syncCursorEnabled();
   }
 
   /* =======================================================
