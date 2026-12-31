@@ -1,6 +1,7 @@
 /* =========================================================
    STYLE.CSS — Bố cục, nền pastel đa sắc nổi bật & Responsive
    Đồng bộ với ngoisaonho.png & ngoisaonhomattruoc.png
+   (Đã đổi con trỏ đi theo chuột thành ngôi sao pastel 4 cánh)
    ========================================================= */
 
 :root {
@@ -277,36 +278,36 @@ html,
    HIỆU ỨNG DI CHUYỂN CHUỘT (chỉ chạy trên máy tính có chuột)
    ========================================================= */
 
-/* Vầng sáng mềm nằm dưới chữ/thẻ bài để nền bừng sáng mà không làm mờ chữ */
+/* Ngôi sao pastel nhỏ lướt mượt theo chuột (thay cho vòng tròn mờ) */
 .cursor-glow {
   position: fixed;
   top: 0;
   left: 0;
-  z-index: var(--z-cursor-glow);
-  width: 340px;
-  height: 340px;
-  margin-left: -170px;
-  margin-top: -170px;
-  border-radius: 50%;
+  z-index: var(--z-cursor-trail);
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  margin-top: -14px;
+  border-radius: 0;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(
-    circle,
-    rgba(255, 255, 255, 0.62) 0%,
-    rgba(255, 196, 218, 0.32) 30%,
-    rgba(252, 236, 165, 0.16) 54%,
-    transparent 72%
-  );
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23FFF5B8'/%3E%3Cstop offset='0.52' stop-color='%23FFBDD6'/%3E%3Cstop offset='1' stop-color='%23D8C8FF'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M12 1.5C12.8 7.5 16.5 11.2 22.5 12C16.5 12.8 12.8 16.5 12 22.5C11.2 16.5 7.5 12.8 1.5 12C7.5 11.2 11.2 7.5 12 1.5Z' fill='url(%23g)' stroke='%23FFFFFF' stroke-width='0.9' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  filter:
+    drop-shadow(0 0 6px rgba(255, 180, 210, 0.85))
+    drop-shadow(0 0 12px rgba(252, 236, 165, 0.58));
   transform: translate3d(-500px, -500px, 0);
-  transition: opacity 0.35s ease;
+  transition: opacity 0.28s ease;
   will-change: transform, opacity;
 }
 
 .cursor-glow.is-active {
-  opacity: 1;
+  opacity: 0.92;
 }
 
-/* Lớp chứa hạt sao / chấm sáng rơi nhẹ theo vết chuột */
+/* Lớp chứa hạt sao rơi nhẹ theo vết chuột */
 .cursor-trail-layer {
   position: fixed;
   inset: 0;
